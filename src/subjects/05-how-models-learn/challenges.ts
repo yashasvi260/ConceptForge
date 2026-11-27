@@ -44,4 +44,32 @@ export const challenges: ChallengeItem[] = [
     explanation: "p − y = 0.137 − 1 = −0.863. Gradient descent subtracts the gradient, so the logit of \" fortune\" rises; every other token's logit (gradient +p) falls a little.",
     relatedStepId: "gradients",
   },
+  {
+    id: "lr-cliff",
+    prompt: "A learning-rate sweep ends at losses 2.76 (lr 0.01), 2.48 (0.1), 2.38 (0.3), 1.92 (1) and diverges at 3. Which learning rate would you train with, and what's the risk?",
+    options: [
+      "0.01: the safest is always best",
+      "About 1: it's the best, but it sits just below the cliff, so watch the gradient norm and use clipping and warm-up",
+      "3: the largest learning rate always trains fastest",
+      "Any of them: they all end the same after enough steps",
+    ],
+    correctIndex: 1,
+    hint: "Where does the best setting usually sit relative to the one that diverges?",
+    explanation: "The best learning rate is typically just under the divergence point (real tiny-GPT runs). Gradient clipping and a warm-up give a margin against a bad batch tipping it over.",
+    relatedStepId: "gradient-descent",
+  },
+  {
+    id: "adamw-recipe",
+    prompt: "You're writing a config to pre-train a 1B-parameter model. Which optimiser setup matches what GPT-3 and Llama 2 published?",
+    options: [
+      "Plain SGD at lr 1.0, no schedule",
+      "AdamW (β₂ 0.95), weight decay 0.1, gradient clipping 1.0, linear warm-up then cosine decay to about 10% of the peak",
+      "Adam with lr 1.0 and no warm-up",
+      "AdamW with weight decay 10 and a constant learning rate",
+    ],
+    correctIndex: 1,
+    hint: "Look at the table of published settings.",
+    explanation: "Llama 2 (§2.2): AdamW, β₁ 0.9, β₂ 0.95, 2,000 warm-up steps, cosine to 10%, weight decay 0.1, clipping 1.0. GPT-3 (Appendix B) is the same shape with Adam.",
+    relatedStepId: "adam-schedules",
+  },
 ];

@@ -81,7 +81,14 @@ None: every design claim checked out. Detail added: BERT's 80/10/10 masking rule
 | Backpropagation. | Rumelhart, Hinton & Williams 1986 — https://www.nature.com/articles/323533a0 |
 | Training ≈ 3× a forward pass (≈ 6N FLOPs per token). | Kaplan et al. 2020, §2.1 — https://arxiv.org/abs/2001.08361; measured: GPT-2 backward 556 ms vs forward 238 ms (2.3×, CPU) |
 
-All Module 05 numbers come from `scripts/record-m05-training.mjs` (GPT-2 small on *Pride and Prejudice*, Project
-Gutenberg #1342) or are computed in the page / by `src/subjects/05-how-models-learn/deep/worked/*.py`. The 2 → 3 → 2
-network in the backprop lab and the three-step chain-rule graph use toy weights, labelled as such.
+| Adam: running averages, bias correction, defaults β₁ 0.9, β₂ 0.999, ε 1e-8. | Kingma & Ba 2015 — https://arxiv.org/abs/1412.6980 |
+| AdamW: decoupled weight decay differs from L2 under Adam. | Loshchilov & Hutter 2019 — https://arxiv.org/abs/1711.05101; checked by `deep/local/adamw-check.py` |
+| GPT-3: Adam β₁ 0.9, β₂ 0.95, ε 1e-8; clip 1.0; warm-up 375M tokens; cosine to 10% over 260B tokens; weight decay 0.1; 175B lr 0.6 × 10⁻⁴, batch 3.2M. | Brown et al. 2020, Appendix B and Table 2.1 — https://arxiv.org/abs/2005.14165 (read 2026-11-27) |
+| Llama 2: AdamW β₂ 0.95, eps 1e-5, 2,000 warm-up steps, cosine to 10%, weight decay 0.1, clip 1.0; lr 3.0 × 10⁻⁴ (7B, 13B), 1.5 × 10⁻⁴ (34B, 70B); 4M-token batches. | Touvron et al. 2023, §2.2 and Table 1 — https://arxiv.org/abs/2307.09288 |
+| Llama 3 405B: AdamW, peak 8 × 10⁻⁵, 8,000 warm-up steps, cosine to 8 × 10⁻⁷ over 1.2M steps; batch 4M → 8M → 16M tokens. Betas, decay and clipping not stated in §3.4.1. | Llama 3 Herd of Models 2024, §3.4.1 — https://arxiv.org/abs/2407.21783 |
+| PyTorch SGD momentum is v = βv + g (not the averaged form). | PyTorch docs, torch.optim.SGD; checked by `deep/local/sgd-momentum.py` (5.2e-18) |
+| Gradient noise grows as training progresses; useful batch size grows with it. | McCandlish et al. 2018 — https://arxiv.org/abs/1812.06162 |
 
+All Module 05 numbers come from `scripts/record-m05-training.mjs`, `scripts/record-m05-runs.mjs` (GPT-2 small on *Pride and Prejudice*, Project
+Gutenberg #1342) or are computed in the page / by `src/subjects/05-how-models-learn/deep/worked/*.py`. The 2 → 3 → 2
+network in the backprop lab, the three-step chain-rule graph, the one-weight (w − 3)² example and the ravine L = ½(w₁² + 20w₂²) are toys, labelled as such.

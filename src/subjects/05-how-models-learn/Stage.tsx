@@ -1,5 +1,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import type { StageProps } from "../../core/types";
+import { AdamStreamsLab, OptimizersLab, ScheduleLab, WeightDecayLab } from "./views/labs/AdamLabs";
+import { BatchNoiseLab, DescentLab, LrSweepLab, MomentumLab } from "./views/labs/DescentLabs";
 import { BackpropNetLab, ChainLab, PMinusYLab, SlopeLab } from "./views/labs/GradientLabs";
 import { CeCurveLab, LossBaselinesLab, PerCharLab, ShiftTargetsLab } from "./views/labs/ObjectiveLabs";
 
@@ -22,6 +24,22 @@ export function Stage({ step }: StageProps) {
         return <PMinusYLab />;
       case "backprop-net":
         return <BackpropNetLab />;
+      case "descent":
+        return <DescentLab />;
+      case "lr-sweep":
+        return <LrSweepLab />;
+      case "batch-noise":
+        return <BatchNoiseLab />;
+      case "momentum":
+        return <MomentumLab />;
+      case "adam-streams":
+        return <AdamStreamsLab />;
+      case "optimizers":
+        return <OptimizersLab />;
+      case "weight-decay":
+        return <WeightDecayLab />;
+      case "schedule":
+        return <ScheduleLab />;
       default:
         return null;
     }

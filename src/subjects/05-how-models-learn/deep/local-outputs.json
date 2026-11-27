@@ -18,5 +18,25 @@
       "torch": "2.15.0",
       "transformers": "5.22.2"
     }
+  },
+  "sgd-momentum": {
+    "code": "# PyTorch's SGD with momentum, checked against the update written by hand (v = beta*v + g; w = w - lr*v),\n# and compared with the \"averaged\" textbook form v = beta*v + (1 - beta)*g, which takes 10x smaller steps at beta 0.9.\nimport torch\n\ncurv = torch.tensor([1.0, 20.0], dtype=torch.float64)      # the ravine from the lesson: L = 1/2 (w1^2 + 20 w2^2)\nloss_fn = lambda w: 0.5 * (curv * w ** 2).sum()\n\nw = torch.tensor([4.0, 1.0], dtype=torch.float64, requires_grad=True)\nopt = torch.optim.SGD([w], lr=0.02, momentum=0.9)\nhand, v = torch.tensor([4.0, 1.0], dtype=torch.float64), torch.zeros(2, dtype=torch.float64)\navg, va = hand.clone(), torch.zeros(2, dtype=torch.float64)\n\nfor step in range(1, 101):\n    opt.zero_grad()\n    loss_fn(w).backward()\n    opt.step()\n    v = 0.9 * v + curv * hand                               # PyTorch's convention\n    hand = hand - 0.02 * v\n    va = 0.9 * va + 0.1 * (curv * avg)                       # the averaged form\n    avg = avg - 0.02 * va\n    if step in (1, 10, 100):\n        print(f\"step {step:3d}: torch loss {loss_fn(w).item():.3e} | by hand {loss_fn(hand).item():.3e} | averaged form {loss_fn(avg).item():.3e}\")\nprint(f\"max |torch - by hand| = {(w.detach() - hand).abs().max().item():.1e}\")\n",
+    "output": "step   1: torch loss 1.128e+01 | by hand 1.128e+01 | averaged form 1.718e+01\nstep  10: torch loss 3.424e+00 | by hand 3.424e+00 | averaged form 6.985e+00\nstep 100: torch loss 4.167e-04 | by hand 4.167e-04 | averaged form 8.364e-02\nmax |torch - by hand| = 5.2e-18",
+    "ranAt": "2026-11-27",
+    "image": "python:3.12-slim",
+    "packages": {
+      "torch": "2.15.0",
+      "transformers": "5.22.2"
+    }
+  },
+  "adamw-check": {
+    "code": "# torch.optim.AdamW, checked against the update written by hand, and the difference from Adam + L2 in the loss.\nimport torch\n\ntorch.manual_seed(0)\nw0 = torch.randn(5, dtype=torch.float64) * 3\ngrads = [torch.randn(5, dtype=torch.float64) * 0.01 for _ in range(50)]   # small gradients, big weights\nlr, wd = 1e-2, 0.1\n\ndef run(opt_name):\n    w = w0.clone().requires_grad_(True)\n    opt = torch.optim.AdamW([w], lr=lr, weight_decay=wd) if opt_name == \"adamw\" else torch.optim.Adam([w], lr=lr, weight_decay=wd)\n    for g in grads:\n        opt.zero_grad(); w.grad = g.clone(); opt.step()\n    return w.detach()\n\nw, m, v = w0.clone(), torch.zeros(5, dtype=torch.float64), torch.zeros(5, dtype=torch.float64)\nfor t, g in enumerate(grads, start=1):\n    w = w * (1 - lr * wd)                                    # decoupled decay first\n    m = 0.9 * m + 0.1 * g\n    v = 0.999 * v + 0.001 * g ** 2\n    w = w - lr * (m / (1 - 0.9 ** t)) / ((v / (1 - 0.999 ** t)).sqrt() + 1e-8)\n\nadamw, adam_l2 = run(\"adamw\"), run(\"adam\")                   # torch's Adam(weight_decay=...) adds wd*w to the gradient\nprint(f\"AdamW: max |torch - by hand| = {(adamw - w).abs().max().item():.1e}\")\nprint(f\"weight norm: start {w0.norm().item():.3f}, AdamW {adamw.norm().item():.3f}, Adam + L2 {adam_l2.norm().item():.3f}\")\n",
+    "output": "AdamW: max |torch - by hand| = 4.4e-16\nweight norm: start 8.852, AdamW 8.373, Adam + L2 7.930",
+    "ranAt": "2026-11-27",
+    "image": "python:3.12-slim",
+    "packages": {
+      "torch": "2.15.0",
+      "transformers": "5.22.2"
+    }
   }
 }

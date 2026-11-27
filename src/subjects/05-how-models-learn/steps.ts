@@ -30,4 +30,32 @@ export const steps: LessonStep[] = [
     callout: "∂L/∂z = softmax(z) − onehot(y)",
     view: "slope",
   },
+  {
+    id: "gradient-descent",
+    deep: true,
+    title: "Gradient descent and the learning rate",
+    summary: "Training repeats one move: step every weight a little against its gradient. The learning rate sets the step size, and it decides whether training crawls, works or blows up.",
+    body: [
+      "**Gradient descent** updates w ← w − η·∇L. Too small an η crawls; past a limit set by the steepest direction, each step overshoots more than the last and the loss explodes.",
+      "Real training estimates the gradient on a small random **mini-batch**, which is noisy but cheap, and adds **momentum** to keep moving along shallow directions.",
+    ],
+    tryIt: "Step down a toy ravine at different learning rates, then compare real training runs of a tiny GPT at six learning rates.",
+    keyTakeaway: "SGD = w ← w − η·g on mini-batches; the largest stable η is set by the steepest direction; momentum speeds up the shallow ones.",
+    callout: "w ← w − η · ∇L(w)",
+    view: "descent",
+  },
+  {
+    id: "adam-schedules",
+    deep: true,
+    title: "Adam, weight decay and schedules",
+    summary: "Adam gives every weight its own step size from running averages of its gradient; AdamW adds weight decay outside those averages; warm-up and cosine decay shape the learning rate over the run.",
+    body: [
+      "**Adam** divides a momentum average of the gradient by the square root of an average of its square, so each weight moves about η per step whatever its gradient's scale. **AdamW** shrinks the weights directly instead of adding decay to the gradient.",
+      "Nearly every LLM is trained with AdamW, a short linear **warm-up** and a **cosine decay**: GPT-3, Llama 2 and Llama 3 all publish settings of this shape.",
+    ],
+    tryIt: "Compare SGD and Adam steps on real gradients, race the optimisers on the tiny GPT, and see what warm-up does at a high learning rate.",
+    keyTakeaway: "AdamW + warm-up + cosine decay is the default recipe; Adam's step is ≈ η per weight, whatever the gradient's size.",
+    callout: "w ← w − η · m̂ / (√v̂ + ε) − η·λ·w",
+    view: "adam-streams",
+  },
 ];

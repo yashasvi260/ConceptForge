@@ -41,7 +41,7 @@ const deepSteps = steps.filter((s) => s.deep).map((s) => ({ ...s, lesson: conten
 
 describe("Module 05 deep lessons are wired", () => {
   it("its steps are deep lessons, in curriculum order", () => {
-    expect(steps.map((s) => s.id)).toEqual(["next-token-loss", "gradients"]);
+    expect(steps.map((s) => s.id)).toEqual(["next-token-loss", "gradients", "gradient-descent", "adam-schedules"]);
     expect(steps.every((s) => s.deep === true)).toBe(true);
   });
 
@@ -115,6 +115,20 @@ const WRONG: [step: string, part: string, code: string][] = [
   ["gradients", "p3", "import numpy as np\ndef two_layer(x, y, W1, b1, W2, b2):\n    h = np.tanh(x @ W1 + b1); z = h @ W2 + b2\n    loss, dz = softmax_ce_grad(z, y)\n    da = W2 @ dz\n    return loss, {'W1': np.outer(x, da), 'b1': da, 'W2': np.outer(h, dz), 'b2': dz}"],
   // Uses W2 without transposing the flow: gradient sent down with the wrong product.
   ["gradients", "p3", "import numpy as np\ndef two_layer(x, y, W1, b1, W2, b2):\n    h = np.tanh(x @ W1 + b1); z = h @ W2 + b2\n    loss, dz = softmax_ce_grad(z, y)\n    da = (W2.sum(axis=1) * dz.sum()) * (1 - h ** 2)\n    return loss, {'W1': np.outer(x, da), 'b1': da, 'W2': np.outer(h, dz), 'b2': dz}"],
+  // Steps WITH the gradient instead of against it.
+  ["gradient-descent", "p1", "import numpy as np\ndef gd_step(w, grad, lr):\n    return np.asarray(w, dtype=float) + lr * np.asarray(grad, dtype=float)\ndef run_gd(grad_fn, w0, lr, steps):\n    path = [np.asarray(w0, dtype=float)]\n    for _ in range(steps):\n        path.append(gd_step(path[-1], grad_fn(path[-1]), lr))\n    return np.array(path)\ndef max_stable_lr(c):\n    return 2.0 / float(np.max(c))"],
+  // Stable limit from the SHALLOWEST direction.
+  ["gradient-descent", "p1", "import numpy as np\ndef gd_step(w, grad, lr):\n    return np.asarray(w, dtype=float) - lr * np.asarray(grad, dtype=float)\ndef run_gd(grad_fn, w0, lr, steps):\n    path = [np.asarray(w0, dtype=float)]\n    for _ in range(steps):\n        path.append(gd_step(path[-1], grad_fn(path[-1]), lr))\n    return np.array(path)\ndef max_stable_lr(c):\n    return 2.0 / float(np.min(c))"],
+  // Uses the same first batch every step (never moves through the data).
+  ["gradient-descent", "p2", "import numpy as np\ndef sgd(X, y, lr, batch_size, epochs, rng):\n    w = np.zeros(X.shape[1]); losses = []\n    for _ in range(epochs):\n        for i in range(0, len(X), batch_size):\n            b = np.arange(batch_size)\n            w = w - lr * 2 * X[b].T @ (X[b] @ w - y[b]) / len(b)\n        losses.append(float(np.mean((X @ w - y) ** 2)))\n    return w, losses"],
+  // Clips each array separately instead of by the global norm.
+  ["gradient-descent", "p3", "import numpy as np\ndef momentum_step(w, v, grad, lr, beta):\n    v = beta * v + grad\n    return w - lr * v, v\ndef clip_by_global_norm(grads, max_norm):\n    norm = float(np.sqrt(sum(float((g ** 2).sum()) for g in grads)))\n    return [g * min(1.0, max_norm / (np.linalg.norm(g) + 1e-12)) for g in grads], norm"],
+  // No bias correction: the first step is 0.1/sqrt(0.001) × lr ≈ 3.16 lr.
+  ["adam-schedules", "p1", "import numpy as np\ndef adam_step(w, g, m, v, t, lr, b1=0.9, b2=0.999, eps=1e-8):\n    m = b1 * m + (1 - b1) * g\n    v = b2 * v + (1 - b2) * g ** 2\n    return w - lr * m / (np.sqrt(v) + eps), m, v"],
+  // AdamW done as L2: the decay goes into the gradient.
+  ["adam-schedules", "p2", "import numpy as np\ndef adamw_step(w, g, m, v, t, lr, weight_decay, b1=0.9, b2=0.999, eps=1e-8):\n    return adam_step(w, g + weight_decay * w, m, v, t, lr, b1, b2, eps)\ndef adam_l2_step(w, g, m, v, t, lr, l2, b1=0.9, b2=0.999, eps=1e-8):\n    return adam_step(w, g + l2 * w, m, v, t, lr, b1, b2, eps)"],
+  // Cosine all the way to zero instead of to the floor.
+  ["adam-schedules", "p3", "import math\ndef lr_schedule(step, peak, warmup, total, final_frac=0.1):\n    if step < warmup:\n        return peak * (step + 1) / warmup\n    t = (step - warmup) / max(1, total - warmup)\n    return peak * 0.5 * (1 + math.cos(math.pi * t))"],
 ];
 
 describe("wrong answers fail", () => {
