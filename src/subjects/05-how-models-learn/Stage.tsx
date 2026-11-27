@@ -1,6 +1,8 @@
 import { AnimatePresence, motion } from "framer-motion";
 import type { StageProps } from "../../core/types";
 import { AdamStreamsLab, OptimizersLab, ScheduleLab, WeightDecayLab } from "./views/labs/AdamLabs";
+import { BatchSizeLab, EarlyStopLab, GradAccumLab, OverfitLab } from "./views/labs/BatchLabs";
+import { ActivationsLab, BytesPerParamLab, Gpt2MemoryLab, PrecisionLab } from "./views/labs/MemoryLabs";
 import { BatchNoiseLab, DescentLab, LrSweepLab, MomentumLab } from "./views/labs/DescentLabs";
 import { BackpropNetLab, ChainLab, PMinusYLab, SlopeLab } from "./views/labs/GradientLabs";
 import { CeCurveLab, LossBaselinesLab, PerCharLab, ShiftTargetsLab } from "./views/labs/ObjectiveLabs";
@@ -40,6 +42,22 @@ export function Stage({ step }: StageProps) {
         return <WeightDecayLab />;
       case "schedule":
         return <ScheduleLab />;
+      case "batch-size":
+        return <BatchSizeLab />;
+      case "grad-accum":
+        return <GradAccumLab />;
+      case "overfit":
+        return <OverfitLab />;
+      case "early-stop":
+        return <EarlyStopLab />;
+      case "bytes-per-param":
+        return <BytesPerParamLab />;
+      case "gpt2-memory":
+        return <Gpt2MemoryLab />;
+      case "activations":
+        return <ActivationsLab />;
+      case "precision":
+        return <PrecisionLab />;
       default:
         return null;
     }

@@ -27,6 +27,7 @@ train_data, val_data = data[:n_train], data[n_train:]
 V = len(chars)
 
 CTX, D, LAYERS, HEADS, BATCH, STEPS = 64, 64, 2, 4, 32, 1500
+DROPOUT = 0.0                         # set per run (lesson 5); 0 everywhere else
 EVAL_EVERY, EVAL_BATCHES, LOG_EVERY = 100, 16, 25
 
 class Block(nn.Module):
@@ -37,12 +38,13 @@ class Block(nn.Module):
         self.fc, self.out = nn.Linear(D, 4 * D), nn.Linear(4 * D, D)
 
     def forward(self, x):
+        p = DROPOUT if self.training else 0.0
         B, T, _ = x.shape
         q, k, v = self.qkv(self.ln1(x)).split(D, -1)
         q, k, v = (t.view(B, T, HEADS, D // HEADS).transpose(1, 2) for t in (q, k, v))
         a = F.scaled_dot_product_attention(q, k, v, is_causal=True)
-        x = x + self.proj(a.transpose(1, 2).reshape(B, T, D))
-        return x + self.out(F.gelu(self.fc(self.ln2(x))))
+        x = x + F.dropout(self.proj(a.transpose(1, 2).reshape(B, T, D)), p)
+        return x + F.dropout(self.out(F.gelu(self.fc(self.ln2(x)))), p)
 
 class TinyGPT(nn.Module):
     def __init__(self):
@@ -92,7 +94,10 @@ def lr_at(step, peak, warmup, decay, final_frac=0.1):
     return peak * (final_frac + (1 - final_frac) * 0.5 * (1 + math.cos(math.pi * t)))
 
 def run(name, opt="sgd", lr=0.1, momentum=0.0, wd=0.0, l2=0.0, warmup=0, decay=False, clip=None, steps=STEPS,
-        train_src=None, track=None):
+        train_src=None, track=None, batch=BATCH, eval_every=EVAL_EVERY, dropout=0.0):
+    global DROPOUT
+    DROPOUT = dropout
+    torch.manual_seed(11)                          # dropout masks repeat across runs
     m = TinyGPT()
     m.load_state_dict(INIT)
     m.train()
@@ -104,6 +109,8 @@ def run(name, opt="sgd", lr=0.1, momentum=0.0, wd=0.0, l2=0.0, warmup=0, decay=F
         o = torch.optim.AdamW(m.parameters(), lr=lr, betas=(0.9, 0.999), eps=1e-8, weight_decay=wd)
     g = torch.Generator().manual_seed(7)           # the same batches, in the same order, for every run
     src = train_data if train_src is None else train_src
+    # Training loss is measured on the data the run trains on (a slice of the book for the overfitting runs).
+    tr_eval = TRAIN_EVAL if train_src is None else [batch_from(src, torch.Generator().manual_seed(4321)) for _ in range(EVAL_BATCHES)]
     log, val, block, norms, wnorm, streams, first = [], [], [], [], [], {}, []
     diverged_at = None
     t0 = time.perf_counter()
@@ -111,7 +118,7 @@ def run(name, opt="sgd", lr=0.1, momentum=0.0, wd=0.0, l2=0.0, warmup=0, decay=F
         cur = lr_at(step, lr, warmup, decay)
         for pg in o.param_groups:
             pg["lr"] = cur
-        x, y = batch_from(src, g)
+        x, y = batch_from(src, g, batch)
         loss = loss_of(m, x, y)
         if l2:
             loss_for_grad = loss + 0.5 * l2 * sum((p ** 2).sum() for p in m.parameters())
@@ -137,11 +144,12 @@ def run(name, opt="sgd", lr=0.1, momentum=0.0, wd=0.0, l2=0.0, warmup=0, decay=F
         if (step + 1) % LOG_EVERY == 0:
             log.append({"step": step + 1, "loss": r(sum(block) / len(block)), "grad_norm": r(max(norms), 3), "lr": r(cur, 6)})
             block, norms = [], []
-        if (step + 1) % EVAL_EVERY == 0 or step == 0:
-            val.append({"step": step + 1, "train": r(evaluate(m, TRAIN_EVAL)), "val": r(evaluate(m, VAL))})
+        if (step + 1) % eval_every == 0 or step == 0:
+            val.append({"step": step + 1, "train": r(evaluate(m, tr_eval)), "val": r(evaluate(m, VAL))})
             wnorm.append({"step": step + 1, "norm": r(math.sqrt(sum(float((p ** 2).sum()) for p in m.parameters())), 3)})
     out = {
-        "name": name, "opt": opt, "lr": lr, "momentum": momentum, "weight_decay": wd, "l2": l2, "warmup": warmup,
+        "name": name, "opt": opt, "lr": lr, "batch": batch, "dropout": dropout,
+        "train_chars": int(len(src)), "epochs": r(steps * batch * CTX / len(src), 2), "momentum": momentum, "weight_decay": wd, "l2": l2, "warmup": warmup,
         "cosine": decay, "clip": clip, "steps": steps, "first": first, "log": log, "eval": val, "weight_norm": wnorm,
         "diverged_at": diverged_at, "seconds": r(time.perf_counter() - t0, 1),
         "final_val": val[-1]["val"] if val and diverged_at is None else None,
@@ -232,6 +240,51 @@ if want("samples"):
         _, mm = run(f"Adam lr 0.003, {steps} steps", "adam", 3e-3, steps=steps, warmup=100, decay=steps == STEPS)
         snaps[str(steps)] = sample(mm, "It is a truth", 160)
     groups["samples"] = snaps
+
+# Lesson 5: the same number of tokens (1,500 × 32 sequences) at three batch sizes; Adam lr 0.003.
+if want("batch"):
+    groups["batch"] = [run(f"batch {b}", "adam", 3e-3, batch=b, steps=1500 * 32 // b, eval_every=100 * 32 // b)[0] for b in [8, 32, 128]]
+
+# Lesson 5: gradient accumulation. One batch of 32 vs the same 32 sequences as 4 micro-batches of 8, loss / 4 each.
+if want("accum"):
+    torch.set_default_dtype(torch.float64)        # float64 so the only difference left is the order of additions
+    INIT64 = {k: v.double() for k, v in INIT.items()}
+    def accum64(micro):
+        m = TinyGPT().double(); m.load_state_dict(INIT64); m.train()
+        o = torch.optim.Adam(m.parameters(), lr=3e-3)
+        g = torch.Generator().manual_seed(7)
+        losses = []
+        for step in range(200):
+            x, y = batch_from(train_data, g, 32)
+            o.zero_grad(set_to_none=True)
+            total = 0.0
+            for xs, ys in zip(x.split(32 // micro), y.split(32 // micro)):
+                loss = loss_of(m, xs, ys) / micro
+                loss.backward()
+                total += float(loss)
+            o.step()
+            losses.append(total)
+        return m, losses
+    m1, l1 = accum64(1)
+    m4, l4 = accum64(4)
+    torch.set_default_dtype(torch.float32)
+    diff = max(float((a - b).abs().max()) for a, b in zip(m1.parameters(), m4.parameters()))
+    groups["accum"] = {
+        "steps": 200, "batch": 32, "micro": 8, "accum_steps": 4,
+        "loss_one_batch": [r(v, 6) for v in l1[::10]], "loss_accumulated": [r(v, 6) for v in l4[::10]],
+        "max_loss_diff": float(f"{max(abs(a - b) for a, b in zip(l1, l4)):.3g}"),
+        "max_weight_diff": float(f"{diff:.3g}"),
+    }
+
+# Lesson 5: overfitting. Small slices of the book, many epochs; then dropout and weight decay on the smallest slice.
+if want("overfit"):
+    over = []
+    for n in [20_000, 80_000]:
+        over.append(run(f"{n:,} characters", "adam", 3e-3, steps=3000, train_src=train_data[:n])[0])
+    over.append(run("20,000 characters, dropout 0.2", "adam", 3e-3, steps=3000, train_src=train_data[:20_000], dropout=0.2)[0])
+    over.append(run("20,000 characters, AdamW wd 0.1", "adamw", 3e-3, wd=0.1, steps=3000, train_src=train_data[:20_000])[0])
+    over.append(run("whole training set", "adam", 3e-3, steps=3000)[0])
+    groups["overfit"] = over
 
 print(json.dumps({
     "torch": torch.__version__,

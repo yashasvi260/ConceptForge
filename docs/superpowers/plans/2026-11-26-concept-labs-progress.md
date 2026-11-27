@@ -143,8 +143,10 @@ backward 556 ms (2.3×); wte has the largest gradient norm (15.70 of 16.12, tied
 | --- | --- | --- | --- | --- |
 | 05 | next-token-loss | yes | 4/4 (shift-targets, ce-curve, loss-baselines, per-char) | 23fe4a1 |
 | 05 | gradients | yes | 4/4 (slope, chain, p-minus-y, backprop-net) | 23fe4a1 |
-| 05 | gradient-descent | yes | 4/4 (descent, lr-sweep, batch-noise, momentum) | (this commit) |
-| 05 | adam-schedules | yes | 4/4 (adam-streams, optimizers, weight-decay, schedule) | (this commit) |
+| 05 | gradient-descent | yes | 4/4 (descent, lr-sweep, batch-noise, momentum) | fb1b0e2 |
+| 05 | adam-schedules | yes | 4/4 (adam-streams, optimizers, weight-decay, schedule) | fb1b0e2 |
+| 05 | batches-overfitting | yes | 4/4 (batch-size, grad-accum, overfit, early-stop) | (this commit) |
+| 05 | training-memory | yes | 4/4 (bytes-per-param, gpt2-memory, activations, precision) | (this commit) |
 
 Browser pass (MOD=05-how-models-learn STEPS=2, 1280 + 390, both themes): 32 lab views, 0 problems. Fixed on the way:
 WhereThisFits still used v1 module numbers (Module 04 showed "Use", Module 05 too); now v2 (05 and 12–15 Train,
@@ -161,4 +163,18 @@ B=256 0.995 vs 0.898. Adam val 2.158 / 1.689 / 1.452 / 1.405 at lr 3e-4 / 1e-3 /
 none 1.511 (early grad-norm peak 3.08), warm-up 1.475 (0.997), warm-up + cosine 1.367 (best); at 0.003 cosine
 hurts (1.492 vs 1.452). Typical step ratio between three real weights: SGD 172×, Adam 7.5×. Published settings
 verified from the GPT-3, Llama 2 and Llama 3 papers (part1-sources.md). Browser pass (STEPS=4): 64 lab views, 0 problems.
+
+Lessons 5–6 data. record-m05-runs.mjs gained dropout, a per-run batch size and a merge mode (`node scripts/record-m05-runs.mjs
+batch accum overfit` re-records only those groups). Same 3.07M characters: batch 8 → 1.375 (6,000 steps), 32 → 1.452,
+128 → 1.712 (375); CPU wall time about equal (24 / 23 / 21 s). Accumulation 4 × 8 vs 32 (float64, 200 steps): loss
+diff 8.9e-16, weight diff 3.9e-12. Overfitting, 3,000 steps: 20,000 chars (307 epochs) best val 1.959 at step 500,
+final train 0.235 / val 4.796; 80,000 chars best 1.610, final 1.713; dropout 0.2 best 1.887, final 2.213; AdamW 0.1
+final 3.941; whole set (9.9 epochs) 1.334, no overfitting. Patience 3 stops at 800, keeps 500.
+New scripts/record-m05-memory.mjs → data/memory.json (GPT-2 small fp32, batch 1, dropout off): weights 474.7 MB,
+gradients 474.7, AdamW m+v 949.4 (= 16 B/param); saved activations (saved_tensors_hooks, unique storages, params
+excluded) eager 169 / 357 / 785 / 1,859 MB at 128 / 256 / 512 / 1,024 tokens; SDPA 1,283 and checkpointing 242 at
+1,024; bf16 autocast 1,641 + 236 MB of 16-bit weight copies (shape match excluding tensors with a T dimension; the
+1,024 × 768 activation collided with wpe's shape). a·T + b·T² from 128 and 256 predicts 1,024 to 0.1 MB; b = 4 bytes
+× 12 layers × 12 heads. Checkpointing step time 1,303 → 1,526 ms at 512 (+17%, CPU). Browser pass (STEPS=6): 96 lab
+views, 0 problems.
 

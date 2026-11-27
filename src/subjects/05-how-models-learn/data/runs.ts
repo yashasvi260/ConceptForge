@@ -21,6 +21,11 @@ export interface Run {
   diverged_at: number | null;
   seconds: number;
   final_val: number | null;
+  /** Recorded on the lesson-5 groups (batch, overfit); older groups used batch 32 on the whole training set. */
+  batch: number;
+  dropout: number;
+  train_chars: number;
+  epochs: number;
 }
 export interface NoiseRow { batch: number; cosine: number; rel_error: number }
 
@@ -48,5 +53,8 @@ export const RUNS = raw as unknown as {
     decay: Run[];
     schedule: Run[];
     samples: Record<string, string>;
+    batch: Run[];
+    accum: { steps: number; batch: number; micro: number; accum_steps: number; loss_one_batch: number[]; loss_accumulated: number[]; max_loss_diff: number; max_weight_diff: number };
+    overfit: Run[];
   };
 };

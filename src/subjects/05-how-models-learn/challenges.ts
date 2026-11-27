@@ -72,4 +72,32 @@ export const challenges: ChallengeItem[] = [
     explanation: "Llama 2 (§2.2): AdamW, β₁ 0.9, β₂ 0.95, 2,000 warm-up steps, cosine to 10%, weight decay 0.1, clipping 1.0. GPT-3 (Appendix B) is the same shape with Adam.",
     relatedStepId: "adam-schedules",
   },
+  {
+    id: "overfit-signal",
+    prompt: "You fine-tune on 5,000 support emails. After epoch 2, training loss keeps falling but validation loss starts rising. What should you do?",
+    options: [
+      "Train for more epochs until validation loss comes back down",
+      "Keep the epoch-2 checkpoint (early stopping), and get more data or add regularisation such as dropout",
+      "Raise the learning rate",
+      "Ignore validation loss: training loss is what the optimiser minimises",
+    ],
+    correctIndex: 1,
+    hint: "Which loss tells you how the model does on emails it hasn't seen?",
+    explanation: "Diverging training and validation loss means memorising. On the tiny GPT's 20,000-character run, validation was best at step 500 (1.96) and ended at 4.80; more data (80,000 characters) and dropout both helped.",
+    relatedStepId: "batches-overfitting",
+  },
+  {
+    id: "memory-fit",
+    prompt: "Your GPU has 24 GB. Can you fully fine-tune a 3-billion-parameter model with AdamW in bf16 mixed precision?",
+    options: [
+      "Yes: the bf16 weights are only 6 GB",
+      "Not as is: weights, gradients and Adam state need about 16 × 3 × 10⁹ = 48 GB before activations; use LoRA, an 8-bit optimiser or sharding",
+      "Yes, with gradient checkpointing",
+      "Only with fp16 instead of bf16",
+    ],
+    correctIndex: 1,
+    hint: "Count bytes per parameter, not the checkpoint's size.",
+    explanation: "Mixed precision keeps a 32-bit master copy and 32-bit Adam state: 16 bytes per parameter. Checkpointing only shrinks activations, which come on top.",
+    relatedStepId: "training-memory",
+  },
 ];

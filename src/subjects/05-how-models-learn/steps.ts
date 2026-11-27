@@ -58,4 +58,32 @@ export const steps: LessonStep[] = [
     callout: "w ← w − η · m̂ / (√v̂ + ε) − η·λ·w",
     view: "adam-streams",
   },
+  {
+    id: "batches-overfitting",
+    deep: true,
+    title: "Batches, epochs and overfitting",
+    summary: "How the data is cut into steps changes how fast a model learns; seeing the same data too many times makes it memorise instead of generalise.",
+    body: [
+      "The **batch size** trades the number of steps against their accuracy, and **gradient accumulation** builds a large batch from small pieces when memory is short. An **epoch** is one pass over the training data.",
+      "Train long enough on too little data and training loss keeps falling while **validation loss** on unseen text turns up: the model is memorising. Watch the validation loss, regularise, and keep the best checkpoint.",
+    ],
+    tryIt: "Compare three batch sizes on the same data, check gradient accumulation, and overfit the tiny GPT on a slice of the book.",
+    keyTakeaway: "Effective batch = per-device × accumulation × devices; validation loss, not training loss, tells you when to stop.",
+    callout: "effective batch = per_device × accumulation × devices",
+    view: "batch-size",
+  },
+  {
+    id: "training-memory",
+    deep: true,
+    title: "The memory cost of training",
+    summary: "Training holds far more than the weights: gradients, Adam's two averages and every activation the backward pass needs. Mixed precision and gradient checkpointing are how it fits.",
+    body: [
+      "With Adam, weights + gradients + optimiser state cost about **16 bytes per parameter**, whether in 32-bit or in **mixed precision**. Activations come on top and grow with the batch and the sequence length.",
+      "**Gradient checkpointing** keeps only a few activations and recomputes the rest during the backward pass, trading compute for memory.",
+    ],
+    tryIt: "Add up GPT-2's real training memory, measure its activations at four sequence lengths, and see what fits on a 16 GB GPU.",
+    keyTakeaway: "Training ≈ 16 bytes per parameter + activations; inference in 16-bit ≈ 2 bytes per parameter.",
+    callout: "memory ≈ 16 · N bytes + activations(batch, sequence length)",
+    view: "bytes-per-param",
+  },
 ];

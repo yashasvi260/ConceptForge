@@ -38,5 +38,25 @@
       "torch": "2.15.0",
       "transformers": "5.22.2"
     }
+  },
+  "grad-accum": {
+    "code": "# Gradient accumulation in PyTorch: 4 micro-batches of 8 give the same gradient as one batch of 32,\n# as long as each micro-batch's loss is divided by 4. Forgetting the division makes the gradient 4x too big.\nimport torch\nimport torch.nn.functional as F\n\ntorch.manual_seed(0)\nmodel = torch.nn.Sequential(torch.nn.Embedding(50, 32), torch.nn.Flatten(), torch.nn.Linear(32 * 16, 50))\nx = torch.randint(0, 50, (32, 16))\ny = torch.randint(0, 50, (32,))\n\ndef grads(micro, divide=True):\n    model.zero_grad()\n    for xs, ys in zip(x.split(32 // micro), y.split(32 // micro)):\n        loss = F.cross_entropy(model(xs), ys)\n        (loss / micro if divide else loss).backward()       # .backward() ADDS into .grad\n    return torch.cat([p.grad.flatten() for p in model.parameters()]).clone()\n\none = grads(1)\nacc = grads(4)\nbug = grads(4, divide=False)\nprint(f\"one batch of 32 vs 4 x 8 accumulated: max difference {(one - acc).abs().max().item():.1e}\")\nprint(f\"without dividing by 4: gradient norm {bug.norm().item() / one.norm().item():.2f}x too large\")\n",
+    "output": "one batch of 32 vs 4 x 8 accumulated: max difference 4.5e-08\nwithout dividing by 4: gradient norm 4.00x too large",
+    "ranAt": "2026-11-27",
+    "image": "python:3.12-slim",
+    "packages": {
+      "torch": "2.15.0",
+      "transformers": "5.22.2"
+    }
+  },
+  "training-memory": {
+    "code": "# What training GPT-2 small holds in memory: weights, gradients and AdamW state counted from the real tensors, and the\n# activations autograd saves for the backward pass at 512 tokens, with and without gradient checkpointing.\nimport torch\nfrom transformers import GPT2LMHeadModel\n\nMB = 1024 ** 2\nsize = lambda ts: sum(t.numel() * t.element_size() for t in ts) / MB\n\ndef saved_mb(model, tokens):\n    params = {p.untyped_storage().data_ptr() for p in model.parameters()}\n    seen = {}\n    def pack(t):\n        if t.untyped_storage().data_ptr() not in params:\n            seen[t.untyped_storage().data_ptr()] = t.untyped_storage().nbytes()\n        return t\n    x = torch.randint(0, 50257, (1, tokens), generator=torch.Generator().manual_seed(0))\n    with torch.autograd.graph.saved_tensors_hooks(pack, lambda t: t):\n        loss = model(x, labels=x).loss\n    loss.backward()\n    return sum(seen.values()) / MB\n\n# Dropout off (GPT-2 defaults to 0.1): with it on, its random masks are saved for the backward pass as well.\nmodel = GPT2LMHeadModel.from_pretrained(\"openai-community/gpt2\", attn_implementation=\"eager\", resid_pdrop=0.0, embd_pdrop=0.0, attn_pdrop=0.0).train()\nopt = torch.optim.AdamW(model.parameters(), lr=1e-4)\nprint(f\"activations saved at 512 tokens:      {saved_mb(model, 512):7.1f} MB\")\nopt.step()\nstate = [v for s in opt.state.values() for k, v in s.items() if k != \"step\"]\nprint(f\"weights:   {size(model.parameters()):7.1f} MB\")\nprint(f\"gradients: {size(p.grad for p in model.parameters()):7.1f} MB\")\nprint(f\"AdamW m+v: {size(state):7.1f} MB\")\nmodel.gradient_checkpointing_enable()\nmodel.zero_grad(set_to_none=True)\nprint(f\"with gradient checkpointing, at 512:  {saved_mb(model, 512):7.1f} MB\")\n",
+    "output": "activations saved at 512 tokens:        785.3 MB\nweights:     474.7 MB\ngradients:   474.7 MB\nAdamW m+v:   949.4 MB\nwith gradient checkpointing, at 512:    120.2 MB",
+    "ranAt": "2026-11-27",
+    "image": "python:3.12-slim",
+    "packages": {
+      "torch": "2.15.0",
+      "transformers": "5.22.2"
+    }
   }
 }

@@ -27,7 +27,7 @@ export function LossChart({ series, xMax, yMin, yMax, label, xLabel = "step" }: 
         {yTicks.map((v) => (
           <g key={v}>
             <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke="var(--color-slate-800)" strokeWidth={0.5} />
-            <text x={L - 3} y={y(v) + 3} fontSize={8} textAnchor="end" fill="var(--color-slate-500)">{v.toFixed(yMax - yMin <= 1 ? 2 : 1)}</text>
+            <text x={L - 3} y={y(v) + 3} fontSize={8} textAnchor="end" fill="var(--color-slate-500)">{v.toFixed(yMax - yMin >= 100 ? 0 : yMax - yMin <= 1 ? 2 : 1)}</text>
           </g>
         ))}
         {xTicks.map((s) => (

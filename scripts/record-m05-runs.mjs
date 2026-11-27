@@ -3,7 +3,7 @@
 // "Run it locally" captures, and writes real training runs of a tiny character-level GPT to Module 05's data folder.
 //   node scripts/record-m05-runs.mjs            (about 10 minutes on 4 CPU threads)
 import { execFileSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const ROOT = resolve(import.meta.dirname, "..");
@@ -29,5 +29,11 @@ const out = execFileSync(
 const data = JSON.parse(out);
 const dir = resolve(ROOT, "src/subjects/05-how-models-learn/data");
 mkdirSync(dir, { recursive: true });
-writeFileSync(resolve(dir, "runs.json"), JSON.stringify(data));
+const file = resolve(dir, "runs.json");
+// With group names (node scripts/record-m05-runs.mjs overfit batch), only those groups are re-recorded and merged in.
+if (process.argv.length > 2 && existsSync(file)) {
+  const old = JSON.parse(readFileSync(file, "utf8"));
+  data.groups = { ...old.groups, ...data.groups };
+}
+writeFileSync(file, JSON.stringify(data));
 console.log(`wrote runs.json: ${Object.keys(data.groups).join(", ")} (torch ${data.torch}, model ${data.model.params} params)`);

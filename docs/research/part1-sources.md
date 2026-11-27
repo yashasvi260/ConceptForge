@@ -88,6 +88,12 @@ None: every design claim checked out. Detail added: BERT's 80/10/10 masking rule
 | Llama 3 405B: AdamW, peak 8 × 10⁻⁵, 8,000 warm-up steps, cosine to 8 × 10⁻⁷ over 1.2M steps; batch 4M → 8M → 16M tokens. Betas, decay and clipping not stated in §3.4.1. | Llama 3 Herd of Models 2024, §3.4.1 — https://arxiv.org/abs/2407.21783 |
 | PyTorch SGD momentum is v = βv + g (not the averaged form). | PyTorch docs, torch.optim.SGD; checked by `deep/local/sgd-momentum.py` (5.2e-18) |
 | Gradient noise grows as training progresses; useful batch size grows with it. | McCandlish et al. 2018 — https://arxiv.org/abs/1812.06162 |
+| Mixed-precision Adam: 2 + 2 + 4 + 4 + 4 = 16 bytes per parameter (fp16 weights and gradients, fp32 master, momentum, variance). | Rajbhandari et al. 2020 (ZeRO), §3.1 — https://arxiv.org/abs/1910.02054 |
+| Master weights and loss scaling for fp16 training. | Micikevicius et al. 2018 — https://arxiv.org/abs/1710.03740 |
+| Gradient checkpointing. | Chen et al. 2016 — https://arxiv.org/abs/1604.06174; measured on GPT-2 by `scripts/record-m05-memory.mjs` |
+| fp16: 5 exponent + 10 mantissa bits, max 65,504; bf16: 8 + 7, fp32's range. | IEEE 754-2008 binary16; bfloat16 as implemented by PyTorch (rounding checked in the lab tests) |
+| Dropout. | Srivastava et al. 2014 — https://jmlr.org/papers/v15/srivastava14a.html |
+| Repeating data up to about 4 epochs costs LLMs little. | Muennighoff et al. 2023 — https://arxiv.org/abs/2305.16264 |
 
 All Module 05 numbers come from `scripts/record-m05-training.mjs`, `scripts/record-m05-runs.mjs` (GPT-2 small on *Pride and Prejudice*, Project
 Gutenberg #1342) or are computed in the page / by `src/subjects/05-how-models-learn/deep/worked/*.py`. The 2 → 3 → 2

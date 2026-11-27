@@ -41,7 +41,7 @@ const deepSteps = steps.filter((s) => s.deep).map((s) => ({ ...s, lesson: conten
 
 describe("Module 05 deep lessons are wired", () => {
   it("its steps are deep lessons, in curriculum order", () => {
-    expect(steps.map((s) => s.id)).toEqual(["next-token-loss", "gradients", "gradient-descent", "adam-schedules"]);
+    expect(steps.map((s) => s.id)).toEqual(["next-token-loss", "gradients", "gradient-descent", "adam-schedules", "batches-overfitting", "training-memory"]);
     expect(steps.every((s) => s.deep === true)).toBe(true);
   });
 
@@ -129,6 +129,18 @@ const WRONG: [step: string, part: string, code: string][] = [
   ["adam-schedules", "p2", "import numpy as np\ndef adamw_step(w, g, m, v, t, lr, weight_decay, b1=0.9, b2=0.999, eps=1e-8):\n    return adam_step(w, g + weight_decay * w, m, v, t, lr, b1, b2, eps)\ndef adam_l2_step(w, g, m, v, t, lr, l2, b1=0.9, b2=0.999, eps=1e-8):\n    return adam_step(w, g + l2 * w, m, v, t, lr, b1, b2, eps)"],
   // Cosine all the way to zero instead of to the floor.
   ["adam-schedules", "p3", "import math\ndef lr_schedule(step, peak, warmup, total, final_frac=0.1):\n    if step < warmup:\n        return peak * (step + 1) / warmup\n    t = (step - warmup) / max(1, total - warmup)\n    return peak * 0.5 * (1 + math.cos(math.pi * t))"],
+  // Forgets the devices.
+  ["batches-overfitting", "p1", "def effective_batch(per_device, accum_steps, devices):\n    return per_device * accum_steps\ndef tokens_per_step(per_device, accum_steps, devices, seq_len):\n    return effective_batch(per_device, accum_steps, devices) * seq_len\ndef epochs(steps, batch, seq_len, dataset_tokens):\n    return steps * batch * seq_len / dataset_tokens"],
+  // Adds the micro-batch gradients without dividing by k.
+  ["batches-overfitting", "p2", "import numpy as np\ndef grad_mse(X, y, w):\n    return 2 * X.T @ (X @ w - y) / len(X)\ndef accumulated_grad(X, y, w, micro_batches):\n    total = np.zeros_like(w)\n    for Xm, ym in zip(np.array_split(X, micro_batches), np.array_split(y, micro_batches)):\n        total += grad_mse(Xm, ym, w)\n    return total"],
+  // Stops at the first increase and keeps the LAST checkpoint.
+  ["batches-overfitting", "p3", "def early_stop(val_losses, patience):\n    for i in range(1, len(val_losses)):\n        if val_losses[i] >= val_losses[i - 1]:\n            return i, i\n    return len(val_losses) - 1, len(val_losses) - 1\ndef generalisation_gap(train_loss, val_loss):\n    return val_loss - train_loss"],
+  // Mixed precision counted as half of fp32.
+  ["training-memory", "p1", "def bytes_per_param(mode):\n    return 16 if mode == 'fp32' else 8\ndef training_gb(n_params, mode):\n    return n_params * bytes_per_param(mode) / 1e9\ndef inference_gb(n_params, bytes_per_weight=2):\n    return n_params * bytes_per_weight / 1e9"],
+  // Fits a straight line through the origin: misses the attention matrices.
+  ["training-memory", "p2", "import numpy as np\ndef fit_linear_quadratic(T1, m1, T2, m2):\n    return (m1 / T1 + m2 / T2) / 2, 0.0\ndef predict(a, b, T):\n    return a * T + b * T ** 2"],
+  // Truncates instead of rounding to nearest.
+  ["training-memory", "p3", "import numpy as np\ndef to_bf16(x):\n    x = np.asarray(x, dtype=np.float32)\n    return (x.view(np.uint32) & 0xFFFF0000).astype(np.uint32).view(np.float32)\ndef to_fp16(x):\n    return np.asarray(x, dtype=np.float32).astype(np.float16).astype(np.float32)"],
 ];
 
 describe("wrong answers fail", () => {
