@@ -1,0 +1,22 @@
+{
+  "hf-loss": {
+    "code": "# GPT-2's training loss on a sentence three ways: Hugging Face's own (labels=input_ids), by hand with the\n# shift made explicit, and for an untrained GPT-2 of the same shape, next to the uniform guess ln V.\nimport math\nimport torch\nimport torch.nn.functional as F\nfrom transformers import GPT2Config, GPT2LMHeadModel, GPT2TokenizerFast\n\ntok = GPT2TokenizerFast.from_pretrained(\"openai-community/gpt2\")\nmodel = GPT2LMHeadModel.from_pretrained(\"openai-community/gpt2\").eval()\ntext = \"It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife.\"\nids = tok(text, return_tensors=\"pt\")[\"input_ids\"]\n\nwith torch.no_grad():\n    out = model(ids, labels=ids)                  # Hugging Face shifts the labels inside the model\n    logits = out.logits[0, :-1]                   # predictions at positions 1 … T-1\n    targets = ids[0, 1:]                          # the next token at each of those positions\n    by_hand = F.cross_entropy(logits, targets)\n\nprint(f\"tokens: {ids.shape[1]}, predictions: {len(targets)}\")\nprint(f\"Hugging Face loss: {out.loss.item():.4f}\")\nprint(f\"by hand (shifted): {by_hand.item():.4f}\")\nprint(f\"perplexity:        {math.exp(by_hand.item()):.1f}\")\n\ntorch.manual_seed(0)\nfresh = GPT2LMHeadModel(GPT2Config.from_pretrained(\"openai-community/gpt2\")).eval()\nwith torch.no_grad():\n    print(f\"untrained GPT-2:   {fresh(ids, labels=ids).loss.item():.4f}\")\nprint(f\"uniform, ln V:     {math.log(model.config.vocab_size):.4f}\")\n",
+    "output": "tokens: 26, predictions: 25\nHugging Face loss: 2.9948\nby hand (shifted): 2.9948\nperplexity:        20.0\nuntrained GPT-2:   11.0565\nuniform, ln V:     10.8249",
+    "ranAt": "2026-11-27",
+    "image": "python:3.12-slim",
+    "packages": {
+      "torch": "2.15.0",
+      "transformers": "5.22.2"
+    }
+  },
+  "autograd-check": {
+    "code": "# Backprop by hand for a two-layer tanh network, checked against PyTorch's autograd on the same numbers.\nimport torch\nimport torch.nn.functional as F\n\ntorch.manual_seed(0)\nx = torch.randn(4, dtype=torch.float64)\ny = torch.tensor(2)\nW1 = torch.randn(4, 5, dtype=torch.float64, requires_grad=True)\nb1 = torch.randn(5, dtype=torch.float64, requires_grad=True)\nW2 = torch.randn(5, 3, dtype=torch.float64, requires_grad=True)\nb2 = torch.randn(3, dtype=torch.float64, requires_grad=True)\n\nh = torch.tanh(x @ W1 + b1)\nz = h @ W2 + b2\nloss = F.cross_entropy(z[None], y[None])\nloss.backward()                                   # autograd\n\nwith torch.no_grad():                             # the same gradients by hand\n    dz = torch.softmax(z, -1)\n    dz[y] -= 1                                    # p - y\n    dW2 = torch.outer(h, dz)\n    da = (W2 @ dz) * (1 - h ** 2)                 # through W2, then tanh's slope\n    dW1 = torch.outer(x, da)\n    mine = {\"W1\": dW1, \"b1\": da, \"W2\": dW2, \"b2\": dz}\n\nprint(f\"loss: {loss.item():.6f}\")\nfor name, p in {\"W1\": W1, \"b1\": b1, \"W2\": W2, \"b2\": b2}.items():\n    print(f\"{name}: shape {tuple(p.shape)}, max |by hand - autograd| = {(mine[name] - p.grad).abs().max().item():.1e}\")\n",
+    "output": "loss: 1.083723\nW1: shape (4, 5), max |by hand - autograd| = 4.4e-16\nb1: shape (5,), max |by hand - autograd| = 2.2e-16\nW2: shape (5, 3), max |by hand - autograd| = 1.4e-17\nb2: shape (3,), max |by hand - autograd| = 1.4e-17",
+    "ranAt": "2026-11-27",
+    "image": "python:3.12-slim",
+    "packages": {
+      "torch": "2.15.0",
+      "transformers": "5.22.2"
+    }
+  }
+}

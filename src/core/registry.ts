@@ -5,6 +5,7 @@ import textClassification from "../subjects/06-text-classification";
 import clusteringTopics from "../subjects/07-clustering-topics";
 import promptEngineering from "../subjects/08-prompt-engineering";
 import s04GenerationInference from "../subjects/04-generation-inference";
+import s05HowModelsLearn from "../subjects/05-how-models-learn";
 // @register-import — add new subject imports above this line
 import type { SubjectModule } from "./types";
 
@@ -19,6 +20,7 @@ const REGISTERED: SubjectModule[] = [
   clusteringTopics,
   promptEngineering,
   s04GenerationInference,
+  s05HowModelsLearn,
   // @register-subject — add new subjects above this line
 ];
 

@@ -1,0 +1,153 @@
+// @vitest-environment node
+/**
+ * Every deep lesson in Module 05 meets the depth standard, every exercise solution passes its checks while the
+ * untouched starter fails them cleanly, and every worked-example table is exactly what its script prints.
+ * Runs real Python (Pyodide, same release as the page).
+ */
+import { loadPyodide, type PyodideInterface } from "pyodide";
+import { beforeAll, describe, expect, it } from "vitest";
+import { validateDeep } from "../../../core/deep";
+import { PYODIDE_CDN } from "../../../py/program";
+import { runInPyodide } from "../../../py/runCore";
+import { steps } from "../steps";
+import { content } from ".";
+
+const deepData = content.data;
+const WORKED = import.meta.glob("./worked/*.py", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+
+let py: PyodideInterface;
+beforeAll(async () => {
+  py = await loadPyodide({ packageBaseUrl: PYODIDE_CDN });
+  await py.loadPackage("numpy", { messageCallback: () => {} });
+}, 180_000);
+
+/** Runs a worked-example script with the same DATA map the page uses. */
+function runScript(src: string): string {
+  let out = "";
+  py.setStdout({ batched: (s) => (out += s + "\n") });
+  try {
+    const globals = py.toPy({});
+    globals.set("_data_json", JSON.stringify(deepData));
+    py.runPython("import json\nDATA = json.loads(_data_json)", { globals });
+    py.runPython(src, { globals });
+  } finally {
+    py.setStdout();
+  }
+  return out;
+}
+
+/** Steps marked deep, in step order, each with its lesson attached. */
+const deepSteps = steps.filter((s) => s.deep).map((s) => ({ ...s, lesson: content.lessons[s.id] }));
+
+describe("Module 05 deep lessons are wired", () => {
+  it("its steps are deep lessons, in curriculum order", () => {
+    expect(steps.map((s) => s.id)).toEqual(["next-token-loss", "gradients"]);
+    expect(steps.every((s) => s.deep === true)).toBe(true);
+  });
+
+  it("every step marked deep has a lesson, and every lesson's step is marked deep", () => {
+    expect(deepSteps.map((s) => s.id)).toEqual(steps.filter((s) => content.lessons[s.id]).map((s) => s.id));
+    expect(deepSteps.length).toBe(Object.keys(content.lessons).length);
+  });
+
+  it("each exercise id is unique", () => {
+    const ids = Object.values(content.lessons).map((d) => d.build.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe.each(deepSteps.map((s) => [s.id, s] as const))("deep lesson %s", (_id, step) => {
+  it("meets the depth standard", () => {
+    expect(validateDeep(step.lesson!)).toEqual([]);
+  });
+
+  it("each exercise solution passes and each starter fails its checks without crashing", async () => {
+    const ex = step.lesson!.build;
+    const data = ex.data ? deepData[ex.data] : null;
+    if (ex.data) expect(data, `deepData.${ex.data}`).toBeDefined();
+    for (const [i, part] of ex.parts.entries()) {
+      const prelude = ex.parts.slice(0, i).map((p) => p.solution).join("\n\n");
+      const base = { prelude, checks: part.checks, data, packages: ex.packages };
+      const good = await runInPyodide(py, { ...base, learnerCode: part.solution });
+      expect(good, `${part.id} solution`).toMatchObject({ status: "pass", error: null });
+      const starter = await runInPyodide(py, { ...base, learnerCode: part.starter });
+      expect(starter, `${part.id} starter must fail its checks cleanly`).toMatchObject({ status: "fail", error: null });
+    }
+  }, 60_000);
+
+  it("worked tables equal what their scripts print", () => {
+    for (const b of step.lesson!.worked) {
+      if (b.kind !== "table") continue;
+      const src = WORKED[`./${b.source}`];
+      expect(src, `missing ${b.source}`).toBeDefined();
+      const printed = JSON.parse(runScript(src!)) as Record<string, unknown>;
+      expect(printed[b.caption], `${b.source} → "${b.caption}"`).toEqual(b.rows);
+    }
+  });
+
+  it("has hints for every part and keeps parts short", () => {
+    for (const p of step.lesson!.build.parts) {
+      expect(p.hints.length, `${p.id} hints`).toBeGreaterThanOrEqual(1);
+      expect(p.solution.split("\n").length, `${p.id} solution length`).toBeLessThanOrEqual(36);
+    }
+  });
+});
+
+/** Plausible wrong answers that must NOT pass: checks have to test the concept, not just the shape. */
+const WRONG: [step: string, part: string, code: string][] = [
+  // Forgets the shift: the targets are the inputs, so each position only copies itself.
+  ["next-token-loss", "p1", "import numpy as np\ndef make_examples(ids):\n    return list(ids), list(ids)\ndef batch_inputs_targets(batch):\n    batch = np.asarray(batch)\n    return batch[:, :-1], batch[:, :-1]\ndef predictions_per_step(batch_size, seq_len):\n    return batch_size * seq_len"],
+  // Shifts across the batch axis instead of the sequence axis.
+  ["next-token-loss", "p1", "import numpy as np\ndef make_examples(ids):\n    return list(ids[:-1]), list(ids[1:])\ndef batch_inputs_targets(batch):\n    batch = np.asarray(batch)\n    return batch[:-1], batch[1:]\ndef predictions_per_step(batch_size, seq_len):\n    return batch_size * (seq_len - 1)"],
+  // Sums instead of averaging, and counts the padding.
+  ["next-token-loss", "p2", "import numpy as np\ndef cross_entropy(logits, targets, ignore_index=-100):\n    logits = np.asarray(logits, dtype=float); targets = np.asarray(targets)\n    s = logits - logits.max(axis=1, keepdims=True)\n    logp = s - np.log(np.exp(s).sum(axis=1, keepdims=True))\n    return float(-logp[np.arange(len(targets)), targets].sum())"],
+  // Unstable: no max subtracted, so logits of 1000 overflow.
+  ["next-token-loss", "p2", "import numpy as np\ndef cross_entropy(logits, targets, ignore_index=-100):\n    logits = np.asarray(logits, dtype=float); targets = np.asarray(targets)\n    p = np.exp(logits) / np.exp(logits).sum(axis=1, keepdims=True)\n    keep = targets != ignore_index\n    return float(-np.log(p[np.arange(len(targets))[keep], targets[keep]]).mean())"],
+  // Bits per character with the natural log left in nats.
+  ["next-token-loss", "p3", "import math\nimport numpy as np\ndef uniform_loss(vocab_size):\n    return math.log(vocab_size)\ndef unigram_loss(target_counts, total, vocab_size):\n    p = (np.asarray(target_counts, dtype=float) + 1) / (total + vocab_size)\n    return float(-np.log(p).mean())\ndef bits_per_char(loss_per_token, n_predictions, n_chars):\n    return loss_per_token * n_predictions / n_chars"],
+  // One-sided difference: off by about 3w·h on w³.
+  ["gradients", "p1", "import numpy as np\ndef numeric_grad(f, w, h=1e-5):\n    w = np.array(w, dtype=float); g = np.zeros_like(w); base = f(w)\n    for i in np.ndindex(w.shape):\n        old = w[i]; w[i] = old + h; g[i] = (f(w) - base) / h; w[i] = old\n    return g"],
+  // Forgets the −1 at the target: every logit is pushed down.
+  ["gradients", "p2", "import numpy as np\ndef softmax_ce_grad(z, y):\n    z = np.asarray(z, dtype=float); s = z - z.max(); p = np.exp(s) / np.exp(s).sum()\n    return float(-np.log(p[y])), p"],
+  // The sign flipped: y − p.
+  ["gradients", "p2", "import numpy as np\ndef softmax_ce_grad(z, y):\n    z = np.asarray(z, dtype=float); s = z - z.max(); p = np.exp(s) / np.exp(s).sum()\n    g = -p.copy(); g[y] += 1\n    return float(-np.log(p[y])), g"],
+  // Forgets tanh's local slope.
+  ["gradients", "p3", "import numpy as np\ndef two_layer(x, y, W1, b1, W2, b2):\n    h = np.tanh(x @ W1 + b1); z = h @ W2 + b2\n    loss, dz = softmax_ce_grad(z, y)\n    da = W2 @ dz\n    return loss, {'W1': np.outer(x, da), 'b1': da, 'W2': np.outer(h, dz), 'b2': dz}"],
+  // Uses W2 without transposing the flow: gradient sent down with the wrong product.
+  ["gradients", "p3", "import numpy as np\ndef two_layer(x, y, W1, b1, W2, b2):\n    h = np.tanh(x @ W1 + b1); z = h @ W2 + b2\n    loss, dz = softmax_ce_grad(z, y)\n    da = (W2.sum(axis=1) * dz.sum()) * (1 - h ** 2)\n    return loss, {'W1': np.outer(x, da), 'b1': da, 'W2': np.outer(h, dz), 'b2': dz}"],
+];
+
+describe("wrong answers fail", () => {
+  it.each(WRONG.filter(([s]) => content.lessons[s]))("%s %s", async (stepId, partId, code) => {
+    const ex = content.lessons[stepId]!.build;
+    const i = ex.parts.findIndex((p) => p.id === partId);
+    const r = await runInPyodide(py, {
+      learnerCode: code,
+      prelude: ex.parts.slice(0, i).map((p) => p.solution).join("\n\n"),
+      checks: ex.parts[i]!.checks,
+      data: ex.data ? deepData[ex.data] : null,
+      packages: ex.packages,
+    });
+    expect(r.status).toBe("fail");
+  });
+});
+
+const LOCAL_SRC = import.meta.glob("./local/*.py", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+const CAPTURED = import.meta.glob("./local-outputs.json", { import: "default", eager: true }) as Record<string, Record<string, { code: string; output: string; packages: Record<string, string> }>>;
+
+describe("run-it-locally listings", () => {
+  const captured = CAPTURED["./local-outputs.json"] ?? {};
+  const listings = Object.values(content.lessons).flatMap((d) => d.local);
+  it("every listing has a captured run", () => {
+    for (const l of listings) expect(captured[l.id], l.id).toBeDefined();
+  });
+  it.each(listings.map((l) => [l.id, l] as const))("%s shows code that was actually run, with its real output", (_k, l) => {
+    const cap = captured[l.id];
+    expect(cap, `no captured run for ${l.id}: run scripts/capture-local-outputs.mjs`).toBeDefined();
+    expect(LOCAL_SRC[`./local/${l.id}.py`]).toBe(cap!.code);
+    expect(l.code).toBe(cap!.code);
+    expect(l.output).toBe(cap!.output);
+    const named = l.install.replace(/^pip install /, "").split(" ").map((t) => t.split("==") as [string, string]);
+    for (const [pkg, v] of named) expect(v, `${pkg} pin`).toBe(cap!.packages[pkg]);
+  });
+});

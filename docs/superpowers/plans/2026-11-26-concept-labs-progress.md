@@ -123,3 +123,29 @@ crossover GPT-2 9,229, Llama 3 8B 53,250, GPT-3 147,469 tokens. The illustrative
 applySampling stay for Module 01's map). Ollama defaults quoted from its Modelfile docs (temperature 0.8, top_k 40,
 top_p 0.9, min_p 0.0, repeat_penalty 1.0, num_predict −1); HF repetition penalty checked in logits_process.py
 (once per token, prompt included, negative × penalty / positive ÷ penalty).
+
+## Module 05 (How Models Learn): new module, deep from the start
+
+Plan (checked against the reference book, `docs/research/module05-coverage.md`): 8 deep lessons — next-token-loss,
+gradients, gradient-descent, adam-schedules, batches-overfitting (with gradient accumulation), training-memory (new),
+scaling-laws, recap (mini-project: a character-level model with hand-written gradients in NumPy, plus a
+TrainingArguments map).
+Real data: scripts/record-m05-training.mjs → data/training.json (GPT-2 small, transformers 5.22.2 / torch 2.15.0 CPU,
+Pride and Prejudice with whitespace normalised). Lessons 3–5 will add a tiny character-level model trained in the
+same recorder (learning rates, SGD vs Adam, warm-up, train vs validation).
+Findings to use: opening sentence 26 tokens → 25 examples, loss 2.9948 (HF = by hand); " truth" p = 0.000539 (rank 298);
+first 1,024 tokens: uniform ln V 10.8249, untrained GPT-2 11.0654, shuffled 7.4121 (worse than word counts 6.3062),
+trained 3.0487 = 1.179 bits/char (3.73 chars/token); gradient at " fortune" (p 0.136942) = −0.863058, autograd vs
+p − y max diff 1.73e-18; one backward pass on 256 tokens: all 124,439,808 params get a gradient, forward 238 ms,
+backward 556 ms (2.3×); wte has the largest gradient norm (15.70 of 16.12, tied embeddings).
+
+| module | lesson | deep | labs | commit |
+| --- | --- | --- | --- | --- |
+| 05 | next-token-loss | yes | 4/4 (shift-targets, ce-curve, loss-baselines, per-char) | (this commit) |
+| 05 | gradients | yes | 4/4 (slope, chain, p-minus-y, backprop-net) | (this commit) |
+
+Browser pass (MOD=05-how-models-learn STEPS=2, 1280 + 390, both themes): 32 lab views, 0 problems. Fixed on the way:
+WhereThisFits still used v1 module numbers (Module 04 showed "Use", Module 05 too); now v2 (05 and 12–15 Train,
+6–11 Use, 16–17 Serve, 18 Use + Serve). Browser pass from Docker on WSL: use the WSL IP (hostname -I), not
+host.docker.internal (vite preview blocks unknown host names).
+

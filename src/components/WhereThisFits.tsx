@@ -6,10 +6,11 @@ export const JOURNEY: { label: string; modules: number[] }[] = [
   { label: "Tokens", modules: [1, 2] },
   { label: "Embeddings", modules: [1, 2] },
   { label: "Transformer", modules: [1, 3] },
-  { label: "Next token", modules: [1, 3] },
-  { label: "Use", modules: [4, 5, 6, 7, 8, 9] },
-  { label: "Train", modules: [10, 11, 12] },
-  { label: "Serve", modules: [13, 14] },
+  { label: "Next token", modules: [1, 4] },
+  // Curriculum v2: Module 05 (how models learn) and Part III (12–15) train; Part II (6–11) uses; Part IV serves.
+  { label: "Use", modules: [6, 7, 8, 9, 10, 11, 18] },
+  { label: "Train", modules: [5, 12, 13, 14, 15] },
+  { label: "Serve", modules: [16, 17, 18] },
 ];
 
 /** Compact strip showing where a module sits in the whole LLM picture. */

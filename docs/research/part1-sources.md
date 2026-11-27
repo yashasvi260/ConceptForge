@@ -68,3 +68,20 @@ the real model (`scripts/make-embedding-fixtures.mjs --deep-out`).
 ## Corrections to the design
 
 None: every design claim checked out. Detail added: BERT's 80/10/10 masking rule and BERT-Base size.
+
+## How Models Learn (Module 05)
+
+| Claim | Source |
+| --- | --- |
+| Next-token pre-training followed by fine-tuning. | Radford et al. 2018 (GPT-1) — https://cdn.openai.com/research-covers/language-unsupervised/language_understanding_paper.pdf |
+| Cross-entropy takes logits; ignore_index defaults to −100. | PyTorch docs, torch.nn.functional.cross_entropy — https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.cross_entropy.html |
+| Hugging Face shifts `labels` inside causal-LM models; perplexity = exp(mean loss). | HF docs, Perplexity of fixed-length models — https://huggingface.co/docs/transformers/perplexity; also shown by `deep/local/hf-loss.py` (2.9948 both ways) |
+| BERT masks about 15% of tokens. | Devlin et al. 2019, §3.1 — https://arxiv.org/abs/1810.04805 |
+| GPT-2 initialises weights with std 0.02 (`initializer_range`). | GPT2Config in transformers 5.22.2 |
+| Backpropagation. | Rumelhart, Hinton & Williams 1986 — https://www.nature.com/articles/323533a0 |
+| Training ≈ 3× a forward pass (≈ 6N FLOPs per token). | Kaplan et al. 2020, §2.1 — https://arxiv.org/abs/2001.08361; measured: GPT-2 backward 556 ms vs forward 238 ms (2.3×, CPU) |
+
+All Module 05 numbers come from `scripts/record-m05-training.mjs` (GPT-2 small on *Pride and Prejudice*, Project
+Gutenberg #1342) or are computed in the page / by `src/subjects/05-how-models-learn/deep/worked/*.py`. The 2 → 3 → 2
+network in the backprop lab and the three-step chain-rule graph use toy weights, labelled as such.
+
