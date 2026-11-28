@@ -86,4 +86,32 @@ export const steps: LessonStep[] = [
     callout: "memory ≈ 16 · N bytes + activations(batch, sequence length)",
     view: "bytes-per-param",
   },
+  {
+    id: "scaling-laws",
+    deep: true,
+    title: "Scaling laws and compute-optimal training",
+    summary: "Loss falls as a smooth power law in parameters, data and compute, so small runs predict big ones; for a fixed compute budget there is a best split between model size and training tokens.",
+    body: [
+      "Training compute is about **6 FLOPs per parameter per token**: C ≈ 6ND. A fixed budget can buy a big model on few tokens or a small model on many, and the loss is U-shaped in between.",
+      "Kaplan et al. (2020) said to spend most extra compute on parameters; **Chinchilla** (2022) found parameters and tokens should grow equally, about 20 tokens per parameter. Llama 3 8B saw over 15T tokens, nearly 1,900 per parameter, because a small model is cheaper to run.",
+    ],
+    tryIt: "Price real training runs in FLOPs, find the best model size in our own IsoFLOP sweep of 25 runs, and see what training past compute-optimal costs and buys.",
+    keyTakeaway: "C ≈ 6ND; compute-optimal ≈ 20 tokens per parameter (Chinchilla); models meant to be served are trained far past it.",
+    callout: "C ≈ 6 · N · D",
+    view: "compute",
+  },
+  {
+    id: "recap",
+    deep: true,
+    title: "Mini-project: train a character model from scratch",
+    summary: "Put the module together: data, a model, a hand-written backward pass, AdamW with a schedule, clipping and a validation set, trained in your browser on Pride and Prejudice.",
+    body: [
+      "One training step is the whole module in a line: draw a batch, run the forward pass and the loss, backpropagate, clip, read the learning rate off the schedule, and update with AdamW. Memory and compute are what each step costs.",
+      "Every one of those stages is a TrainingArguments setting in Hugging Face. Part II starts using trained models for real tasks, beginning with text classification (Module 06).",
+    ],
+    tryIt: "Train a 28,000-parameter character model in NumPy with gradients you write yourself, then plan the memory and time of a real run.",
+    keyTakeaway: "Training = batch → forward → loss → backward → clip → schedule → AdamW, repeated; check on held-out data.",
+    callout: "repeat: loss(batch) → ∇ → clip → AdamW(lr(t))",
+    view: "samples",
+  },
 ];

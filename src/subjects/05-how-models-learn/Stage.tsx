@@ -3,6 +3,8 @@ import type { StageProps } from "../../core/types";
 import { AdamStreamsLab, OptimizersLab, ScheduleLab, WeightDecayLab } from "./views/labs/AdamLabs";
 import { BatchSizeLab, EarlyStopLab, GradAccumLab, OverfitLab } from "./views/labs/BatchLabs";
 import { ActivationsLab, BytesPerParamLab, Gpt2MemoryLab, PrecisionLab } from "./views/labs/MemoryLabs";
+import { PlanRunLab, SamplesLab, TrainArgsLab, TrainStepLab } from "./views/labs/RecapLabs";
+import { ComputeLab, FrontierLab, IsoflopLab, OvertrainLab } from "./views/labs/ScalingLabs";
 import { BatchNoiseLab, DescentLab, LrSweepLab, MomentumLab } from "./views/labs/DescentLabs";
 import { BackpropNetLab, ChainLab, PMinusYLab, SlopeLab } from "./views/labs/GradientLabs";
 import { CeCurveLab, LossBaselinesLab, PerCharLab, ShiftTargetsLab } from "./views/labs/ObjectiveLabs";
@@ -58,6 +60,22 @@ export function Stage({ step }: StageProps) {
         return <ActivationsLab />;
       case "precision":
         return <PrecisionLab />;
+      case "compute":
+        return <ComputeLab />;
+      case "isoflop":
+        return <IsoflopLab />;
+      case "frontier":
+        return <FrontierLab />;
+      case "overtrain":
+        return <OvertrainLab />;
+      case "samples":
+        return <SamplesLab />;
+      case "train-step":
+        return <TrainStepLab />;
+      case "train-args":
+        return <TrainArgsLab />;
+      case "plan-run":
+        return <PlanRunLab />;
       default:
         return null;
     }

@@ -41,7 +41,7 @@ const deepSteps = steps.filter((s) => s.deep).map((s) => ({ ...s, lesson: conten
 
 describe("Module 05 deep lessons are wired", () => {
   it("its steps are deep lessons, in curriculum order", () => {
-    expect(steps.map((s) => s.id)).toEqual(["next-token-loss", "gradients", "gradient-descent", "adam-schedules", "batches-overfitting", "training-memory"]);
+    expect(steps.map((s) => s.id)).toEqual(["next-token-loss", "gradients", "gradient-descent", "adam-schedules", "batches-overfitting", "training-memory", "scaling-laws", "recap"]);
     expect(steps.every((s) => s.deep === true)).toBe(true);
   });
 
@@ -93,6 +93,13 @@ describe.each(deepSteps.map((s) => [s.id, s] as const))("deep lesson %s", (_id, 
   });
 });
 
+/** A part's solution with one edit applied (the edit must match, so a changed solution can't silently void the case). */
+function edited(step: string, partId: string, from: string, to: string): string {
+  const sol = content.lessons[step]!.build.parts.find((p) => p.id === partId)!.solution;
+  if (!sol.includes(from)) throw new Error(`${step} ${partId}: edit target not found: ${from}`);
+  return sol.replace(from, to);
+}
+
 /** Plausible wrong answers that must NOT pass: checks have to test the concept, not just the shape. */
 const WRONG: [step: string, part: string, code: string][] = [
   // Forgets the shift: the targets are the inputs, so each position only copies itself.
@@ -141,6 +148,18 @@ const WRONG: [step: string, part: string, code: string][] = [
   ["training-memory", "p2", "import numpy as np\ndef fit_linear_quadratic(T1, m1, T2, m2):\n    return (m1 / T1 + m2 / T2) / 2, 0.0\ndef predict(a, b, T):\n    return a * T + b * T ** 2"],
   // Truncates instead of rounding to nearest.
   ["training-memory", "p3", "import numpy as np\ndef to_bf16(x):\n    x = np.asarray(x, dtype=np.float32)\n    return (x.view(np.uint32) & 0xFFFF0000).astype(np.uint32).view(np.float32)\ndef to_fp16(x):\n    return np.asarray(x, dtype=np.float32).astype(np.float16).astype(np.float32)"],
+  // Counts only the forward pass: 2 FLOPs per parameter per token.
+  ["scaling-laws", "p1", edited("scaling-laws", "p1", "return 6.0 * n_params * n_tokens", "return 2.0 * n_params * n_tokens")],
+  // Fits the parabola in N rather than log N.
+  ["scaling-laws", "p2", edited("scaling-laws", "p2", "c2, c1, _ = np.polyfit(np.log10(params), losses, 2)\n    return float(10 ** (-c1 / (2 * c2)))", "c2, c1, _ = np.polyfit(np.asarray(params, dtype=float), losses, 2)\n    return float(-c1 / (2 * c2))")],
+  // Forgets the 6: D = C / N spends six times the budget.
+  ["scaling-laws", "p3", edited("scaling-laws", "p3", "Ds = C / (6 * Ns)", "Ds = C / Ns")],
+  // Assigns into E with fancy indexing: a character repeated in a window keeps only one contribution.
+  ["recap", "p2", edited("recap", "p2", "np.add.at(gE, X, de)", "gE[X] += de")],
+  // Forgets that the loss is a mean: gradients 64 times too large.
+  ["recap", "p2", edited("recap", "p2", "    dz /= B ", "    dz /= 1 ")],
+  // Plain Adam: the weight decay is never applied.
+  ["recap", "p3", edited("recap", "p3", "step + wd * P[k] if k in (\"W1\", \"W2\") else step", "step")],
 ];
 
 describe("wrong answers fail", () => {

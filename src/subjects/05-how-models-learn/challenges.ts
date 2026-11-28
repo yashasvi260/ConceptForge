@@ -1,6 +1,6 @@
 import type { ChallengeItem } from "../../core/types";
 
-/** Practice Check for Module 05 (grows as lessons are added). */
+/** Practice Check for Module 05: one or two items per lesson, each tied to the step that teaches it. */
 export const challenges: ChallengeItem[] = [
   {
     id: "labels-from-text",
@@ -99,5 +99,42 @@ export const challenges: ChallengeItem[] = [
     hint: "Count bytes per parameter, not the checkpoint's size.",
     explanation: "Mixed precision keeps a 32-bit master copy and 32-bit Adam state: 16 bytes per parameter. Checkpointing only shrinks activations, which come on top.",
     relatedStepId: "training-memory",
+  },
+  {
+    id: "compute-budget",
+    prompt: "Your team can afford 10²² FLOPs of training. Using C ≈ 6ND and Chinchilla's rule of thumb of about 20 tokens per parameter, which model is roughly compute-optimal?",
+    options: ["About 90B parameters on 18B tokens", "About 9B parameters on 180B tokens", "About 1B parameters on 1.7T tokens", "About 10B parameters on 10T tokens"],
+    correctIndex: 1,
+    hint: "Set D = 20N in C = 6ND and solve for N.",
+    explanation: "C = 6 · N · 20N = 120N², so N = √(10²² / 120) ≈ 9.1B on about 183B tokens. The last option would need 6 × 10²³ FLOPs, sixty times the budget.",
+    relatedStepId: "scaling-laws",
+  },
+  {
+    id: "overtrain-for-serving",
+    prompt: "A bank will serve a fraud-explanation model to millions of customers. With a fixed training budget, should it train the compute-optimal model or a smaller one for longer?",
+    options: [
+      "Always the compute-optimal model: it's the best model for the budget",
+      "A smaller model trained on more tokens: slightly higher loss for the same training compute, but every generated token costs less to serve, which dominates at this scale",
+      "The largest model that fits in memory, trained briefly",
+      "It makes no difference",
+    ],
+    correctIndex: 1,
+    hint: "Compute-optimal minimises training cost. Who pays for inference?",
+    explanation: "Generating a token costs about 2N FLOPs. Llama 3 8B was trained on about 1,868 tokens per parameter for exactly this reason: per the re-fitted Chinchilla law, the compute-optimal model at its budget would be about 10× larger for only 0.054 lower loss.",
+    relatedStepId: "scaling-laws",
+  },
+  {
+    id: "loop-order",
+    prompt: "In a hand-written training loop, where does gradient clipping go?",
+    options: [
+      "Before the forward pass",
+      "After the backward pass and before the optimiser update, on the global norm of all gradients together",
+      "After the optimiser update, on the weights",
+      "Only on the first step",
+    ],
+    correctIndex: 1,
+    hint: "Clipping changes the gradient; which stage uses the gradient?",
+    explanation: "Batch → forward and loss → backward → clip → learning rate from the schedule → AdamW update. Clipping after the update would be too late, and clipping each tensor separately changes the gradient's direction.",
+    relatedStepId: "recap",
   },
 ];

@@ -104,7 +104,7 @@ Standards are enforced by tests (`core/deep.ts`, each module's `deep.test.ts`):
   - Scaling laws (Kaplan, Chinchilla) and compute budgets.
 - **Interactive:** a loss-landscape stepper with a learning-rate slider. A Chinchilla calculator (parameters × tokens → compute).
 - **Build:** train a tiny character-level model with hand-written gradients in NumPy, and watch the loss and samples improve.
-- **Status (2026-11-27):** 8 deep lessons planned after checking the reference book (`docs/research/module05-coverage.md`): next-token loss, gradients, gradient descent, Adam and schedules, batches and overfitting (with gradient accumulation), training memory (new: bytes per parameter, mixed precision, gradient checkpointing), scaling laws, recap mini-project. Lessons 1–6 built.
+- **Status (2026-11-27):** 8 deep lessons planned after checking the reference book (`docs/research/module05-coverage.md`): next-token loss, gradients, gradient descent, Adam and schedules, batches and overfitting (with gradient accumulation), training memory (new: bytes per parameter, mixed precision, gradient checkpointing), scaling laws, recap mini-project. All 8 lessons built (2026-11-28).
 
 ---
 

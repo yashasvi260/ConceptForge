@@ -145,8 +145,10 @@ backward 556 ms (2.3×); wte has the largest gradient norm (15.70 of 16.12, tied
 | 05 | gradients | yes | 4/4 (slope, chain, p-minus-y, backprop-net) | 23fe4a1 |
 | 05 | gradient-descent | yes | 4/4 (descent, lr-sweep, batch-noise, momentum) | fb1b0e2 |
 | 05 | adam-schedules | yes | 4/4 (adam-streams, optimizers, weight-decay, schedule) | fb1b0e2 |
-| 05 | batches-overfitting | yes | 4/4 (batch-size, grad-accum, overfit, early-stop) | (this commit) |
-| 05 | training-memory | yes | 4/4 (bytes-per-param, gpt2-memory, activations, precision) | (this commit) |
+| 05 | batches-overfitting | yes | 4/4 (batch-size, grad-accum, overfit, early-stop) | c5a164b |
+| 05 | training-memory | yes | 4/4 (bytes-per-param, gpt2-memory, activations, precision) | c5a164b |
+| 05 | scaling-laws | yes | 4/4 (compute, isoflop, frontier, overtrain) | (this commit) |
+| 05 | recap | yes | 4/4 (samples, train-step, train-args, plan-run) | (this commit) |
 
 Browser pass (MOD=05-how-models-learn STEPS=2, 1280 + 390, both themes): 32 lab views, 0 problems. Fixed on the way:
 WhereThisFits still used v1 module numbers (Module 04 showed "Use", Module 05 too); now v2 (05 and 12–15 Train,
@@ -177,4 +179,22 @@ excluded) eager 169 / 357 / 785 / 1,859 MB at 128 / 256 / 512 / 1,024 tokens; SD
 1,024 × 768 activation collided with wpe's shape). a·T + b·T² from 128 and 256 predicts 1,024 to 0.1 MB; b = 4 bytes
 × 12 layers × 12 heads. Checkpointing step time 1,303 → 1,526 ms at 512 (+17%, CPU). Browser pass (STEPS=6): 96 lab
 views, 0 problems.
+
+Lessons 7–8 data. New scripts/record-m05-scaling.mjs → data/scaling.json: IsoFLOP sweep (Chinchilla Approach 2), 27 runs,
+budgets 3e11 / 1e12 / 3e12 / 1e13 / 3e13 FLOPs (6ND, all parameters), 9 sizes 2,811–4.8M params, each run with its own
+5% warm-up + cosine to 10%, AdamW β (0.9, 0.95), wd 0.1, clip 1.0, lr 3e-3·√(64/d); 100–22,000 steps; ~23 min CPU.
+First version trained on Pride and Prejudice alone (620,663 chars): small models saw it up to 40×, so it measured
+repetition; now twelve novels, 10.6M training chars, last 5% of each book held out, at most 4.1 passes. Parabola minima
+8.2K / 20.4K / 41.5K / 154K / 339K → N_opt ∝ C^0.82 (steeper than Kaplan's 0.73); 737 → 44 chars per parameter.
+3e13 first had no left side (115K needed 21,248 steps > the 13,000 cap): cap raised to 22,000, which adds only that run,
+re-recorded with the merge mode (`node scripts/record-m05-scaling.mjs 3e13`; the other runs reproduced exactly).
+Papers' PDF text read locally: Chinchilla Eq. 10 (rounded) implies 93 tokens/param at Gopher's budget, not 20 (the 20
+comes from Approaches 1–2); Besiroglu et al. 2024 re-fit gives 18 → both fits in the lab and exercise. Gopher by 6ND is
+5.04e23 vs the quoted 5.76e23 (Appendix F counts more). Llama 3 (α, A) = (0.53, 0.29) does not reproduce 16.55T; the
+figure's (0.537, 0.299) does. New listings: count-flops (GPT-2 step: 1.018× of 6NT at 128 tokens, 1.152× at 1,024,
+0.999× with attention added) and char-mlp (hand-written grads vs autograd ≤ 5.6e-17; torch AdamW val 2.356 / 2.207 /
+2.132 / 2.114, the same as the NumPy exercise). Recap: scripts/record-m05-recap.mjs → data/recap.json (first 200,000
+chars + 20,000 held out); 28,402-param 8-char MLP, 2,000 steps, val 4.407 → 2.114, unigram 3.074. TrainingArguments
+defaults read from transformers 5.22.2 (warmup_ratio is gone; warmup_steps takes a float ratio). LossChart gained
+xMin / xFormat / yFormat and dot markers. Browser pass (STEPS=8): 128 lab views, 0 problems.
 

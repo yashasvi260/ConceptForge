@@ -9,7 +9,7 @@ import { content } from "./deep";
 describe("Module 05 content", () => {
   it("is Module 5, its steps in order, with hinted challenges tied to real steps", () => {
     expect(subject.moduleNumber).toBe(5);
-    expect(steps.map((s) => s.view)).toEqual(["shift-targets", "slope", "descent", "adam-streams", "batch-size", "bytes-per-param"]);
+    expect(steps.map((s) => s.view)).toEqual(["shift-targets", "slope", "descent", "adam-streams", "batch-size", "bytes-per-param", "compute", "samples"]);
     for (const s of steps) {
       expect(s.tryIt, s.id).toBeTruthy();
       expect(s.keyTakeaway, s.id).toBeTruthy();
