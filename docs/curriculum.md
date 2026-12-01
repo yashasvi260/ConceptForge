@@ -110,12 +110,13 @@ Standards are enforced by tests (`core/deep.ts`, each module's `deep.test.ts`):
 
 ## Part II: Using Pretrained Language Models
 
-### Module 6: Text Classification (`06-text-classification`, was 04)
+### Module 6: Text Classification (`06-text-classification`, was 04) — deep ✓
 - **Concepts:** classification heads on representation models, embeddings + a classifier, zero-shot classification
   with label embeddings, classification by prompting, calibration and confidence.
 - **Interactive:** a 3-way comparator (fine-tuned head vs. zero-shot embeddings vs. a prompted LLM) on banking
   support tickets, with measured latency and accuracy.
 - **Build:** a logistic-regression head on real embeddings, a zero-shot classifier, and an evaluation with precision, recall and F1.
+- **Status (2026-12-01):** 8 deep lessons on BANKING77 (`docs/research/module06-coverage.md`): metrics, task-head, train-head, zero-shot, generative, confidence, comparator, recap mini-project.
 
 ### Module 7: Text Clustering and Topic Modeling (`07-clustering-topics`, was 05)
 - **Concepts:** document embeddings → dimensionality reduction (UMAP) → density clustering (HDBSCAN) → topic words

@@ -206,3 +206,30 @@ results. Leave-one-budget-out slopes 0.81–0.86; slope of the best measured siz
 Commit a34144b's "every published number re-read from the papers' text" was wrong when written: Besiroglu came from an
 agent's report and Bengio was unread; both PDFs have now been read. Chinchilla's fuller FLOP count is published for
 Gopher only, so it does not by itself explain the 6ND gap.
+
+## Module 06 (Text Classification): deep conversion (2026-12-01, branch m06-text-classification, not committed)
+
+The 9 short steps became 8 deep lessons. Old step ids kept where the subject is the same (task-head, train-head, zero-shot,
+generative, confidence, comparator, recap); why-classify and choose are gone (metrics, and the recap's "choose" lab).
+The 60 hand-written tickets could not carry the module (head and gemma4 both 20/20), so all measurements moved to
+BANKING77; the tickets remain for the live views (train, zero-shot, generative, confidence, compare).
+Pipeline: make-m06-banking-data.mjs → record-m06-encoders.mjs + record-m06-llm.mjs → make-m06-lesson-data.mjs → data/m06.json.
+Findings to use: gemma4 is overconfident (0.994 vs 0.885), the 1.5B model underconfident; few-shot makes the 1.5B model
+answer J 150/400 times; MiniLM vs gemma4 p = 0.79, BERT vs MiniLM p = 0.0016, mpnet vs MiniLM p = 0.12; the cascade's best
+test threshold (0.7, 91.5%) is below the head alone on validation; a 97% review target gives 95.8% on test.
+
+| module | lesson | deep | labs | commit |
+| --- | --- | --- | --- | --- |
+| 06 | metrics | yes | 4/4 (confusion, prf, base-rate, interval) | – |
+| 06 | task-head | yes | 4/4 (head-query, head-size, ready-made, encoder-choice) | – |
+| 06 | train-head | yes | 4/4 (gd, sweep, baseline, budget) | – |
+| 06 | zero-shot | yes | 4/4 (zeroshot live, wording, nli-cost, labels-vs-descriptions) | – |
+| 06 | generative | yes | 5/5 (prompts, generative live, first-token, letter-bias, t5) | – |
+| 06 | confidence | yes | 4/4 (reliability, temperature, coverage, confidence live) | – |
+| 06 | comparator | yes | 4/4 (paired, compare live, latency, cascade) | – |
+| 06 | recap | yes | 4/4 (leaderboard, errors, policy, choose) | – |
+
+Browser pass (2026-12-01, 1280 + 390, both themes): 132 lab views, no page error and no overflow; all 24 exercise solutions
+pass in the page's own Pyodide. Only console message: net::ERR_CACHE_WRITE_FAILURE on the MiniLM file in headless Chromium
+(Module 02 logs it too; the live views still work). Routes are numeric (#/06-text-classification/7): a step id in the URL
+silently opens step 1, so a browser script must assert "step n of 8".

@@ -12,6 +12,6 @@ describe("heavy modules load their stage lazily", () => {
       </OllamaProvider>,
     );
     expect(screen.getByRole("status")).toHaveTextContent("Loading lesson…");
-    expect(await screen.findByText(new RegExp(s.id === "08-prompt-engineering" ? "turn a ticket into data" : s.id === "07-clustering-topics" ? "no labels" : "route bank support tickets", "i"))).toBeInTheDocument();
+    expect(await screen.findByText(new RegExp(s.id === "08-prompt-engineering" ? "turn a ticket into data" : s.id === "07-clustering-topics" ? "no labels" : "confusion matrix on 400 test queries", "i"))).toBeInTheDocument();
   });
 });

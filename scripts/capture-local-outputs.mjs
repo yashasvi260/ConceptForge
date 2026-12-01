@@ -2,7 +2,7 @@
 // Runs a module's "Run it locally" listings in a clean python:3.12-slim container with pinned packages and
 // saves their real output next to the code, so the page never shows an output nobody ran.
 //   OLLAMA_URL=http://<host>:11434 node scripts/capture-local-outputs.mjs [--module 02] [id ...]
-// Needs Docker; repgen also needs Ollama with gemma4:12b. Hugging Face models are cached in .cache/hf.
+// Needs Docker; repgen and gemma-letters also need Ollama with gemma4:12b. Hugging Face models are cached in .cache/hf.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -16,6 +16,11 @@ const MODULES = {
   "03": { dir: "src/subjects/03-transformer-internals/deep", packages: BASE, ids: ["gpt2-block"] },
   "04": { dir: "src/subjects/04-generation-inference/deep", packages: BASE, ids: ["gpt2-generate"] },
   "05": { dir: "src/subjects/05-how-models-learn/deep", packages: { torch: BASE.torch, transformers: BASE.transformers }, ids: ["hf-loss", "autograd-check", "sgd-momentum", "adamw-check", "grad-accum", "training-memory", "count-flops", "char-mlp"] },
+  "06": {
+    dir: "src/subjects/06-text-classification/deep",
+    packages: { ...BASE, "scikit-learn": "1.7.2" },
+    ids: ["sk-report", "ready-made", "embed-head", "nli-zero-shot", "gemma-letters"],
+  },
   "02": {
     dir: "src/subjects/02-tokens-embeddings/deep",
     packages: { ...BASE, tokenizers: "0.23.3", tiktoken: "0.14.0" },
@@ -34,7 +39,7 @@ const IDS = mod.ids;
 const only = args.filter((a, i) => i !== mi && i !== mi + 1);
 const ids = only.length ? only : IDS;
 const ollama = process.env.OLLAMA_URL;
-if (ids.includes("repgen") && !ollama) throw new Error("set OLLAMA_URL (e.g. http://172.30.208.1:11434) to capture repgen");
+if (ids.some((i) => i === "repgen" || i === "gemma-letters") && !ollama) throw new Error("set OLLAMA_URL (e.g. http://172.30.208.1:11434) to capture repgen or gemma-letters");
 
 const cache = resolve(ROOT, ".cache/hf");
 mkdirSync(cache, { recursive: true });

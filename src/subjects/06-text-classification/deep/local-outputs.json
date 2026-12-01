@@ -1,0 +1,67 @@
+{
+  "sk-report": {
+    "code": "# A classification report on all 77 intents of BANKING77, for the simplest strong baseline: TF-IDF + logistic regression.\nimport csv, io, urllib.request\nimport numpy as np\nfrom sklearn.feature_extraction.text import TfidfVectorizer\nfrom sklearn.linear_model import LogisticRegression\nfrom sklearn.metrics import classification_report, confusion_matrix\n\nBASE = \"https://raw.githubusercontent.com/PolyAI-LDN/task-specific-datasets/master/banking_data/\"\n\ndef load(name):\n    rows = list(csv.DictReader(io.StringIO(urllib.request.urlopen(BASE + name).read().decode())))\n    return [r[\"text\"] for r in rows], [r[\"category\"] for r in rows]\n\nx_train, y_train = load(\"train.csv\")\nx_test, y_test = load(\"test.csv\")\nvec = TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True)\nclf = LogisticRegression(C=10, max_iter=2000).fit(vec.fit_transform(x_train), y_train)\npred = clf.predict(vec.transform(x_test))\n\nrep = classification_report(y_test, pred, output_dict=True)\nprint(len(x_train), \"training and\", len(x_test), \"test queries\")\nprint(\"accuracy\", round(rep[\"accuracy\"], 4), \" macro F1\", round(rep[\"macro avg\"][\"f1-score\"], 4), \" weighted F1\", round(rep[\"weighted avg\"][\"f1-score\"], 4))\nnames = [k for k in rep if k not in (\"accuracy\", \"macro avg\", \"weighted avg\")]\nfor k in sorted(names, key=lambda k: rep[k][\"f1-score\"])[:5]:\n    r = rep[k]\n    print(f\"  {k:36s} precision {r['precision']:.2f}  recall {r['recall']:.2f}  F1 {r['f1-score']:.2f}\")\ncm = confusion_matrix(y_test, pred, labels=names)\nnp.fill_diagonal(cm, 0)\ni, j = np.unravel_index(cm.argmax(), cm.shape)\nprint(\"most common mistake:\", names[i], \"->\", names[j], cm[i, j], \"times\")\n",
+    "output": "10003 training and 3080 test queries\naccuracy 0.8938  macro F1 0.8942  weighted F1 0.8942\n  balance_not_updated_after_bank_transfer precision 0.65  recall 0.78  F1 0.70\n  verify_my_identity                   precision 0.74  recall 0.78  F1 0.76\n  pending_transfer                     precision 0.82  recall 0.70  F1 0.76\n  card_not_working                     precision 0.67  recall 0.93  F1 0.78\n  top_up_failed                        precision 0.76  recall 0.80  F1 0.78\nmost common mistake: verify_my_identity -> why_verify_identity 6 times",
+    "ranAt": "2026-12-01",
+    "image": "python:3.12-slim",
+    "packages": {
+      "torch": "2.15.0",
+      "transformers": "5.22.2",
+      "sentence-transformers": "6.2.0",
+      "sentencepiece": "0.2.3",
+      "scikit-learn": "1.7.2"
+    }
+  },
+  "ready-made": {
+    "code": "# A task-specific model: BERT already fine-tuned on BANKING77 by its author. Text in, label out, no training.\nimport torch\nfrom transformers import AutoModelForSequenceClassification, AutoTokenizer\n\nname = \"philschmid/BERT-Banking77\"\ntok = AutoTokenizer.from_pretrained(name)\nmodel = AutoModelForSequenceClassification.from_pretrained(name).eval()\nprint(\"head:\", model.classifier)\n\nfor text in [\"How do I locate my card?\", \"There is a payment I don't recognise\", \"What is your favourite colour?\"]:\n    with torch.no_grad():\n        p = torch.softmax(model(**tok(text, return_tensors=\"pt\")).logits[0], dim=0)\n    top = p.topk(3)\n    print(text)\n    for prob, i in zip(top.values, top.indices):\n        print(f\"   {model.config.id2label[int(i)]:34s} {prob:.3f}\")\n",
+    "output": "head: Linear(in_features=768, out_features=77, bias=True)\nHow do I locate my card?\n   card_arrival                       0.466\n   lost_or_stolen_card                0.384\n   card_linking                       0.036\nThere is a payment I don't recognise\n   direct_debit_payment_not_recognised 0.870\n   card_payment_not_recognised        0.093\n   pending_card_payment               0.004\nWhat is your favourite colour?\n   visa_or_mastercard                 0.713\n   change_pin                         0.053\n   edit_personal_details              0.021",
+    "ranAt": "2026-12-01",
+    "image": "python:3.12-slim",
+    "packages": {
+      "torch": "2.15.0",
+      "transformers": "5.22.2",
+      "sentence-transformers": "6.2.0",
+      "sentencepiece": "0.2.3",
+      "scikit-learn": "1.7.2"
+    }
+  },
+  "embed-head": {
+    "code": "# Frozen sentence embeddings + logistic regression, on all 77 intents of BANKING77.\nimport csv, io, urllib.request\nfrom sentence_transformers import SentenceTransformer\nfrom sklearn.linear_model import LogisticRegression\nfrom sklearn.model_selection import train_test_split\n\nBASE = \"https://raw.githubusercontent.com/PolyAI-LDN/task-specific-datasets/master/banking_data/\"\n\ndef load(name):\n    rows = list(csv.DictReader(io.StringIO(urllib.request.urlopen(BASE + name).read().decode())))\n    return [r[\"text\"] for r in rows], [r[\"category\"] for r in rows]\n\nx, y = load(\"train.csv\")\nx_test, y_test = load(\"test.csv\")\nx_tr, x_va, y_tr, y_va = train_test_split(x, y, test_size=0.1, stratify=y, random_state=0)\n\nst = SentenceTransformer(\"sentence-transformers/all-MiniLM-L6-v2\", device=\"cpu\")\nE_tr, E_va, E_te = (st.encode(t, normalize_embeddings=True) for t in (x_tr, x_va, x_test))\nbest = None\nfor C in (1, 10, 100):\n    clf = LogisticRegression(C=C, max_iter=3000).fit(E_tr, y_tr)\n    va = clf.score(E_va, y_va)\n    print(f\"C = {C:>3}: train {clf.score(E_tr, y_tr):.4f}  validation {va:.4f}\")\n    if best is None or va > best[0]:\n        best = (va, C, clf)\nprint(f\"chosen on validation: C = {best[1]};  test accuracy, scored once: {best[2].score(E_te, y_test):.4f}\")\nprint(\"trained weights:\", best[2].coef_.size + best[2].intercept_.size)\n",
+    "output": "C =   1: train 0.9248  validation 0.9021\nC =  10: train 0.9740  validation 0.9231\nC = 100: train 0.9970  validation 0.9121\nchosen on validation: C = 10;  test accuracy, scored once: 0.9302\ntrained weights: 29645",
+    "ranAt": "2026-12-01",
+    "image": "python:3.12-slim",
+    "packages": {
+      "torch": "2.15.0",
+      "transformers": "5.22.2",
+      "sentence-transformers": "6.2.0",
+      "sentencepiece": "0.2.3",
+      "scikit-learn": "1.7.2"
+    }
+  },
+  "nli-zero-shot": {
+    "code": "# Zero-shot classification with an NLI cross-encoder: does the message ENTAIL \"This message is about ...\"?\nfrom sentence_transformers import CrossEncoder\n\nnli = CrossEncoder(\"cross-encoder/nli-deberta-v3-small\", device=\"cpu\")\nprint(nli.model.config.id2label)\nentail = {v.lower(): int(k) for k, v in nli.model.config.id2label.items()}[\"entailment\"]\n\nmessage = \"My card was stolen yesterday, please block it\"\nlabels = [\"a lost or stolen card\", \"a declined card payment\", \"a pending transfer\", \"card delivery\"]\nscores = nli.predict([(message, f\"This message is about {l}.\") for l in labels])[:, entail]\nfor l, s in sorted(zip(labels, scores), key=lambda t: -t[1]):\n    print(f\"{s:7.2f}  {l}\")\nprint(\"forward passes:\", len(labels), \"(one per label)\")\n",
+    "output": "{0: 'contradiction', 1: 'entailment', 2: 'neutral'}\n   3.06  a lost or stolen card\n  -0.58  a declined card payment\n  -2.47  card delivery\n  -2.66  a pending transfer\nforward passes: 4 (one per label)",
+    "ranAt": "2026-12-01",
+    "image": "python:3.12-slim",
+    "packages": {
+      "torch": "2.15.0",
+      "transformers": "5.22.2",
+      "sentence-transformers": "6.2.0",
+      "sentencepiece": "0.2.3",
+      "scikit-learn": "1.7.2"
+    }
+  },
+  "gemma-letters": {
+    "code": "# Classification by prompting a local model through Ollama, reading the probability of each answer letter.\n# Needs Ollama with gemma4:12b; set OLLAMA_URL if it isn't on this machine.\nimport json, math, os, urllib.request\n\nLABELS = [\"arrival: a card the customer ordered has not arrived yet\", \"delivery_time: how long card delivery takes\",\n          \"lost_card: the card was lost or stolen\", \"compromised: someone else may be using the card or its details\"]\n\ndef classify(message):\n    lines = \"\\n\".join(f\"{'ABCD'[i]}. {l}\" for i, l in enumerate(LABELS))\n    prompt = f\"Choose exactly one category for the message.\\n\\n{lines}\\n\\nAnswer with the letter only.\\n\\nMessage: {message}\\nLetter:\"\n    body = {\"model\": \"gemma4:12b\", \"prompt\": prompt, \"stream\": False, \"think\": False, \"logprobs\": True, \"top_logprobs\": 20,\n            \"options\": {\"temperature\": 0, \"num_ctx\": 32768, \"num_predict\": 4}}\n    req = urllib.request.Request(os.environ.get(\"OLLAMA_URL\", \"http://localhost:11434\") + \"/api/generate\", json.dumps(body).encode(), {\"Content-Type\": \"application/json\"})\n    r = json.load(urllib.request.urlopen(req))\n    top = {t[\"token\"].strip(): t[\"logprob\"] for t in reversed(r[\"logprobs\"][0][\"top_logprobs\"])}\n    p = [math.exp(top[c]) if c in top else 0.0 for c in \"ABCD\"]\n    return r[\"response\"].strip(), [x / sum(p) for x in p]\n\nfor m in [\"My wallet was stolen with my card in it\", \"I am waiting for my card to arrive.\", \"How do I locate my card?\"]:\n    answer, p = classify(m)\n    print(m, \"->\", answer, \" \".join(f\"{c} {x:.4f}\" for c, x in zip(\"ABCD\", p)))\n",
+    "output": "My wallet was stolen with my card in it -> C A 0.0000 B 0.0000 C 1.0000 D 0.0000\nI am waiting for my card to arrive. -> A A 1.0000 B 0.0000 C 0.0000 D 0.0000\nHow do I locate my card? -> C A 0.0001 B 0.0000 C 0.9999 D 0.0000",
+    "ranAt": "2026-12-01",
+    "image": "python:3.12-slim",
+    "packages": {
+      "torch": "2.15.0",
+      "transformers": "5.22.2",
+      "sentence-transformers": "6.2.0",
+      "sentencepiece": "0.2.3",
+      "scikit-learn": "1.7.2"
+    }
+  }
+}
