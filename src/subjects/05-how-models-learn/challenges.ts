@@ -120,7 +120,7 @@ export const challenges: ChallengeItem[] = [
     ],
     correctIndex: 1,
     hint: "Compute-optimal minimises training cost. Who pays for inference?",
-    explanation: "Generating a token costs about 2N FLOPs. Llama 3 8B was trained on about 1,868 tokens per parameter for exactly this reason: per the re-fitted Chinchilla law, the compute-optimal model at its budget would be about 10× larger for only 0.054 lower loss.",
+    explanation: "Generating a token costs about 2N FLOPs. Llama 3 8B was trained on about 1,868 tokens per parameter, and the paper says such models beat compute-optimal ones at the same inference budget. Per the re-fitted Chinchilla law, the compute-optimal model at its budget would be about 10× larger for only 0.054 lower loss.",
     relatedStepId: "scaling-laws",
   },
   {

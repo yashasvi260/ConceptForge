@@ -147,8 +147,8 @@ backward 556 ms (2.3×); wte has the largest gradient norm (15.70 of 16.12, tied
 | 05 | adam-schedules | yes | 4/4 (adam-streams, optimizers, weight-decay, schedule) | fb1b0e2 |
 | 05 | batches-overfitting | yes | 4/4 (batch-size, grad-accum, overfit, early-stop) | c5a164b |
 | 05 | training-memory | yes | 4/4 (bytes-per-param, gpt2-memory, activations, precision) | c5a164b |
-| 05 | scaling-laws | yes | 4/4 (compute, isoflop, frontier, overtrain) | (this commit) |
-| 05 | recap | yes | 4/4 (samples, train-step, train-args, plan-run) | (this commit) |
+| 05 | scaling-laws | yes | 4/4 (compute, isoflop, frontier, overtrain) | a34144b |
+| 05 | recap | yes | 4/4 (samples, train-step, train-args, plan-run) | a34144b |
 
 Browser pass (MOD=05-how-models-learn STEPS=2, 1280 + 390, both themes): 32 lab views, 0 problems. Fixed on the way:
 WhereThisFits still used v1 module numbers (Module 04 showed "Use", Module 05 too); now v2 (05 and 12–15 Train,
@@ -183,18 +183,26 @@ views, 0 problems.
 Lessons 7–8 data. New scripts/record-m05-scaling.mjs → data/scaling.json: IsoFLOP sweep (Chinchilla Approach 2), 27 runs,
 budgets 3e11 / 1e12 / 3e12 / 1e13 / 3e13 FLOPs (6ND, all parameters), 9 sizes 2,811–4.8M params, each run with its own
 5% warm-up + cosine to 10%, AdamW β (0.9, 0.95), wd 0.1, clip 1.0, lr 3e-3·√(64/d); 100–22,000 steps; ~23 min CPU.
-First version trained on Pride and Prejudice alone (620,663 chars): small models saw it up to 40×, so it measured
-repetition; now twelve novels, 10.6M training chars, last 5% of each book held out, at most 4.1 passes. Parabola minima
+First version trained on Pride and Prejudice alone (620,663 chars): small models saw it up to 40×; best
+measured sizes at 3e11 / 1e12 / 3e12 / 1e13 were 7K / 20K / 68K / 115K, the same as now; now twelve novels, 10.6M training chars, last 5% of each book held out, at most 4.1 passes. Parabola minima
 8.2K / 20.4K / 41.5K / 154K / 339K → N_opt ∝ C^0.82 (steeper than Kaplan's 0.73); 737 → 44 chars per parameter.
 3e13 first had no left side (115K needed 21,248 steps > the 13,000 cap): cap raised to 22,000, which adds only that run,
 re-recorded with the merge mode (`node scripts/record-m05-scaling.mjs 3e13`; the other runs reproduced exactly).
 Papers' PDF text read locally: Chinchilla Eq. 10 (rounded) implies 93 tokens/param at Gopher's budget, not 20 (the 20
 comes from Approaches 1–2); Besiroglu et al. 2024 re-fit gives 18 → both fits in the lab and exercise. Gopher by 6ND is
 5.04e23 vs the quoted 5.76e23 (Appendix F counts more). Llama 3 (α, A) = (0.53, 0.29) does not reproduce 16.55T; the
-figure's (0.537, 0.299) does. New listings: count-flops (GPT-2 step: 1.018× of 6NT at 128 tokens, 1.152× at 1,024,
+figure's (0.537, 0.299) gives 16.3T, close but not equal. New listings: count-flops (GPT-2 step: 1.018× of 6NT at 128 tokens, 1.152× at 1,024,
 0.999× with attention added) and char-mlp (hand-written grads vs autograd ≤ 5.6e-17; torch AdamW val 2.356 / 2.207 /
 2.132 / 2.114, the same as the NumPy exercise). Recap: scripts/record-m05-recap.mjs → data/recap.json (first 200,000
 chars + 20,000 held out); 28,402-param 8-char MLP, 2,000 steps, val 4.407 → 2.114, unigram 3.074. TrainingArguments
 defaults read from transformers 5.22.2 (warmup_ratio is gone; warmup_steps takes a float ratio). LossChart gained
 xMin / xFormat / yFormat and dot markers. Browser pass (STEPS=8): 128 lab views, 0 problems.
 
+Corrections to lesson 7 after release (2026-12-01): the Llama 3 8B check and a "common mistake" claimed equal quality (the
+8B is 0.054 worse by the re-fit); the one-book sweep was said to measure repetition, which the matching best sizes
+contradict; Besiroglu et al. fitted reconstructed data. Exponent caveats now in the lesson: five points, one seed, lr
+rule not tuned per size, 1e11 dropped (no left side on the first corpus) and the step cap raised, both after seeing
+results. Leave-one-budget-out slopes 0.81–0.86; slope of the best measured sizes 0.83 (spread of this data only).
+Commit a34144b's "every published number re-read from the papers' text" was wrong when written: Besiroglu came from an
+agent's report and Bengio was unread; both PDFs have now been read. Chinchilla's fuller FLOP count is published for
+Gopher only, so it does not by itself explain the 6ND gap.
