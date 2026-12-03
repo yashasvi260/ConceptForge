@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { Stage } from "../../Stage";
+import { agreementByQuery, pairSims, tfidfVectors } from "../../data/embed";
 import { IDS, KMEANS, M07, ari, contingency } from "../../data/lesson";
 import { content } from "../../deep";
 import { steps } from "../../steps";
@@ -20,6 +21,22 @@ describe("Module 07 arithmetic agrees with the Python analysis", () => {
   it("540 queries, 18 intents of 30", () => {
     expect(M07.y).toHaveLength(540);
     expect(IDS.map((_, j) => M07.y.filter((y) => y === j).length)).toEqual(new Array(18).fill(30));
+  });
+});
+
+describe("lesson 2 arithmetic agrees with the Python exercises", () => {
+  const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+  it("10-NN agreement: MiniLM 0.9372 from the stored vectors, TF-IDF 0.6598 from the texts", () => {
+    expect(mean(agreementByQuery("minilm"))).toBeCloseTo(0.9372, 4);
+    expect(tfidfVectors().vocab).toHaveLength(634);
+    expect(mean(agreementByQuery("tfidf"))).toBeCloseTo(0.6598, 4);
+  });
+  it("pair similarities match the worked table", () => {
+    const m = pairSims("minilm");
+    expect([m.same.length, m.diff.length]).toEqual([7830, 137700]);
+    expect(mean(m.same)).toBeCloseTo(0.614, 3);
+    expect(mean(m.diff)).toBeCloseTo(0.167, 3);
+    expect(mean(pairSims("tfidf").same)).toBeCloseTo(0.196, 3);
   });
 });
 
@@ -53,5 +70,29 @@ describe("lesson 1 labs", () => {
   it("silhouette and ARI peak at different k", () => {
     open("goal-silhouette");
     expect(status().textContent).toMatch(/Best silhouette at k = 16 .* best ARI at k = 18/);
+  });
+});
+
+describe("lesson 2 labs", () => {
+  it("neighbours switch from MiniLM to TF-IDF and report both agreements", async () => {
+    open("embed-neighbours");
+    expect(status().textContent).toMatch(/share the intent \(top_up_failed\).*all 540 queries: 0\.937/);
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Embedding" }), "tfidf");
+    expect(status().textContent).toMatch(/all 540 queries: 0\.660/);
+  });
+  it("delivery_time has the weakest neighbours", async () => {
+    open("embed-neighbours");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Intent" }), String(IDS.indexOf("delivery_time")));
+    expect(status().textContent).toMatch(/Agreement for this intent: 0\.770/);
+  });
+  it("pair histograms give the worked-table means", () => {
+    open("embed-pairs");
+    expect(status().textContent).toMatch(/^MiniLM: same-intent pairs average 0\.614, different-intent pairs 0\.167/);
+  });
+  it("the comparison ranks bge-small first on both scores", async () => {
+    open("embed-compare");
+    expect(status().textContent).toMatch(/bge-small-en-v1\.5 > all-mpnet-base-v2 > all-MiniLM-L6-v2 > TF-IDF\.$/);
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Score" }), "ari");
+    expect(status().textContent).toMatch(/bge-small-en-v1\.5 > all-MiniLM-L6-v2 > all-mpnet-base-v2 > TF-IDF\.$/);
   });
 });

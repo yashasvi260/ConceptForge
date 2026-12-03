@@ -113,6 +113,22 @@ const WRONG: [step: string, part: string, code: string][] = [
   ["cluster-goal", "p3", edited("cluster-goal", "p3", "a = D[i, same].sum() / (same.sum() - 1)", "a = D[i, same].mean()")],
   // b from the nearest single point instead of the nearest cluster's mean.
   ["cluster-goal", "p3", edited("cluster-goal", "p3", "b = min(D[i, labels == c].mean()", "b = min(D[i, labels == c].min()")],
+  // Dot product of raw vectors instead of cosine: longer vectors win.
+  ["embed-docs", "p1", edited("embed-docs", "p1", "U = normalize(X)", "U = np.asarray(X, dtype=float)")],
+  // Each query counted as its own nearest neighbour.
+  ["embed-docs", "p1", edited("embed-docs", "p1", "    np.fill_diagonal(S, -np.inf)          # a query is not its own neighbour\n", "")],
+  // Most dissimilar first.
+  ["embed-docs", "p1", edited("embed-docs", "p1", "np.argsort(-S, axis=1", "np.argsort(S, axis=1")],
+  // Per-intent agreement divided by all queries instead of the intent's own.
+  ["embed-docs", "p2", edited("embed-docs", "p2", "per[y == c].mean()", "per[y == c].sum() / len(y)")],
+  // The most common neighbour label without leaving the intent itself out.
+  ["embed-docs", "p2", edited("embed-docs", "p2", "found[found != label]", "found")],
+  // Raw counts instead of sublinear tf.
+  ["embed-docs", "p3", edited("embed-docs", "p3", "tf = np.where(counts > 0, 1 + np.log(np.maximum(counts, 1)), 0)", "tf = counts")],
+  // Unsmoothed idf.
+  ["embed-docs", "p3", edited("embed-docs", "p3", "idf = np.log((1 + len(docs)) / (1 + df)) + 1", "idf = np.log(len(docs) / df) + 1")],
+  // Document frequency from total occurrences, not from how many queries contain the word.
+  ["embed-docs", "p3", edited("embed-docs", "p3", "df = (counts > 0).sum(axis=0)", "df = counts.sum(axis=0)")],
 ];
 
 describe("wrong answers fail", () => {

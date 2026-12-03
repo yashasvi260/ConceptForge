@@ -3,10 +3,14 @@ import type { StageProps } from "../../core/types";
 import { DEFAULT_PARAMS, usePipeline, type ExtraDoc, type Params } from "./usePipeline";
 import { AddDoc, DensityView, HdbscanView, KeywordsView, NamesView, RecapView } from "./views/ClusterViews";
 import { CurseView, EmbedView, IntroView, UmapView } from "./views/MapViews";
+import { CompareLab, NeighboursLab, PairsLab } from "./views/labs/EmbedLabs";
 import { ScoresLab, SilhouetteLab, TableLab } from "./views/labs/GoalLabs";
 
 /** Concept labs of the deep lessons: recorded results, no live pipeline. */
-const LABS: Record<string, () => React.JSX.Element> = { "goal-scores": ScoresLab, "goal-table": TableLab, "goal-silhouette": SilhouetteLab };
+const LABS: Record<string, () => React.JSX.Element> = {
+  "goal-scores": ScoresLab, "goal-table": TableLab, "goal-silhouette": SilhouetteLab,
+  "embed-neighbours": NeighboursLab, "embed-pairs": PairsLab, "embed-compare": CompareLab,
+};
 
 export function Stage({ step }: StageProps) {
   // One pipeline shared by every step, so a setting changed on one step carries to the next.

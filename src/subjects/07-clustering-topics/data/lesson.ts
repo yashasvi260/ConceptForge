@@ -2,11 +2,15 @@
 import raw from "./lesson.json";
 
 export interface Score { clusters: number; noise: number; ari: number; ami: number; ari_clustered: number | null; purity: number }
-interface Spread { mean: number; sd: number; min: number; max: number }
+export interface Spread { mean: number; sd: number; min: number; max: number }
 export interface KmeansRow extends Score { k: number; inertia: number; silhouette: number }
+
+export interface Embedder { model: string; dim: number; knn10: number; kmeans18: Record<"ari" | "ami" | "purity", Spread> }
 
 export const M07 = raw as unknown as {
   source: string;
+  vectors: { model: string; dim: number; scale: number; int8_b64: string };
+  embedders: Record<"tfidf" | "minilm" | "mpnet" | "bge_small", Embedder>;
   labels: { id: string; source: string; theme: string }[];
   texts: string[];
   y: number[];
