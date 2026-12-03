@@ -9,7 +9,7 @@ const subject: SubjectModule = {
   id: "07-clustering-topics",
   title: "Text Clustering and Topic Modeling",
   shortTitle: "Clustering & topics",
-  tagline: "Discover what customers talk about: embeddings → UMAP → HDBSCAN → c-TF-IDF, with topic names from gemma4.",
+  tagline: "Discover what 540 real bank queries are about without labels: embed, reduce, cluster, describe and name, scoring every step against the hidden intents.",
   category: PART_TITLES[2],
   part: 2,
   moduleNumber: 7,
@@ -23,6 +23,7 @@ const subject: SubjectModule = {
   accent: "emerald",
   steps,
   challenges,
+  loadDeep: () => import("./deep").then((m) => m.content),
   Stage: lazyStage(() => import("./Stage")),
 };
 

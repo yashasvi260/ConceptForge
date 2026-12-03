@@ -21,6 +21,11 @@ const MODULES = {
     packages: { ...BASE, "scikit-learn": "1.7.2" },
     ids: ["sk-report", "ready-made", "embed-head", "nli-zero-shot", "gemma-letters"],
   },
+  "07": {
+    dir: "src/subjects/07-clustering-topics/deep",
+    packages: { ...BASE, "scikit-learn": "1.7.2", "umap-learn": "0.6.0", hdbscan: "0.8.44", bertopic: "0.17.4" },
+    ids: ["cluster-scores"],
+  },
   "02": {
     dir: "src/subjects/02-tokens-embeddings/deep",
     packages: { ...BASE, tokenizers: "0.23.3", tiktoken: "0.14.0" },

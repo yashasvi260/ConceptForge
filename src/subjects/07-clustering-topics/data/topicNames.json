@@ -1,0 +1,11 @@
+{
+  "intro": "A clustering algorithm grouped these customer messages to a bank into one topic.",
+  "keywords": "Its most distinctive words (c-TF-IDF) are: {keywords}.",
+  "docs": "Typical messages in the topic:\n{docs}",
+  "ask": "Give this topic a short name of 2 to 5 words. Answer with the name only.",
+  "variants": {
+    "keywords": ["intro", "keywords", "ask"],
+    "docs": ["intro", "docs", "ask"],
+    "both": ["intro", "keywords", "docs", "ask"]
+  }
+}

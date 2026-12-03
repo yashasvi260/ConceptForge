@@ -1,19 +1,21 @@
 import type { LessonStep } from "../../core/types";
 
-/** Everything is computed live in the browser except the topic names, recorded from gemma4:12b. Sources: docs/research/part2-sources.md */
+/** Curriculum v2, Module 07 (plan: docs/research/module07-coverage.md). Deep lessons use the 540 BANKING77 queries and the
+ *  recordings in data/lesson.json; steps not yet converted keep the live 60-comment views. */
 export const steps: LessonStep[] = [
   {
-    id: "no-labels",
-    title: "When nobody has labelled the data",
-    summary: "Module 06 sorted tickets into categories someone defined. Often you first need to discover what the categories are.",
+    id: "cluster-goal",
+    deep: true,
+    title: "What makes a good clustering",
+    summary: "With no labels there's no right answer to check against. Learn to score a grouping, and why purity alone misleads.",
     body: [
-      "A bank collects thousands of comments from surveys, app reviews and chats. Before you can route or count them, you need to know **what people talk about**.",
-      "Reading them all doesn't scale. **Topic modelling** groups similar texts automatically and describes each group. No labels needed.",
-      "The recipe you'll build is the one behind the popular BERTopic library: embed, reduce, cluster, describe.",
+      "Clustering groups texts that mean similar things; topic modelling describes each group. Our corpus is 540 real BANKING77 queries from 18 intents. The pipeline never sees the labels: we use them only to **score** each grouping.",
+      "Purity rises with every extra cluster, so 540 one-query clusters score a perfect 1. The **adjusted Rand index** and **AMI** correct for chance: BERTopic's defaults reach ARI 0.91, k-means with k = 180 only 0.23.",
     ],
-    tryIt: "Read a few comments and guess the topics before the algorithm does.",
-    keyTakeaway: "Clustering finds groups in unlabelled text; topic modelling describes them.",
-    view: "intro",
+    tryIt: "Drag k-means from 18 to 180 clusters and watch purity climb while ARI falls.",
+    keyTakeaway: "Score clusterings with ARI or AMI (or the silhouette without labels), never purity alone, and read the clusters.",
+    callout: "ARI = (index − expected) / (max − expected)",
+    view: "goal-scores",
   },
   {
     id: "embed-docs",
@@ -29,7 +31,19 @@ export const steps: LessonStep[] = [
     view: "embed",
   },
   {
-    id: "why-reduce",
+    id: "kmeans",
+    title: "k-means: clusters when you know k",
+    summary: "The classic centroid method needs the number of clusters up front and puts every point in one.",
+    body: [
+      "**k-means** places k centres, assigns each point to the nearest, moves each centre to the mean of its points, and repeats. It is fast and works well when you know k and the groups are compact.",
+      "It can't say \"this point fits nowhere\", and you rarely know k. The silhouette can suggest one, but it measures separation, not meaning.",
+    ],
+    tryIt: "Compare the k with the best silhouette and the k with the best ARI.",
+    keyTakeaway: "k-means needs k and assigns every point; density methods (later) need neither.",
+    view: "goal-silhouette",
+  },
+  {
+    id: "reduce",
     title: "Step 2: why squash 384 dimensions",
     summary: "In high dimensions distances bunch up and density is hard to measure, so we first project to a few dimensions.",
     body: [
@@ -54,19 +68,6 @@ export const steps: LessonStep[] = [
     view: "umap",
   },
   {
-    id: "density",
-    title: "Clusters are crowded regions",
-    summary: "Density clustering calls a region a cluster when points are packed close together, and leaves sparse points out.",
-    body: [
-      "Instead of asking for “k clusters”, density methods look at how crowded each point's neighbourhood is. The **core distance** of a point is the distance to its k-th nearest neighbour: small means crowded.",
-      "Crowded regions separated by sparse gaps become clusters. Points in sparse areas can stay **outliers** rather than being forced into a group.",
-    ],
-    tryIt: "Spot the big points (dense cores) and the small ones between islands.",
-    keyTakeaway: "Density clustering needs no cluster count and can leave outliers out.",
-    callout: "core distance = distance to the k-th nearest neighbour",
-    view: "density",
-  },
-  {
     id: "hdbscan",
     title: "HDBSCAN: clusters at every density",
     summary: "HDBSCAN tries every density level and keeps the clusters that stay stable longest; min_cluster_size sets the granularity.",
@@ -80,7 +81,7 @@ export const steps: LessonStep[] = [
     view: "hdbscan",
   },
   {
-    id: "ctfidf",
+    id: "topic-words",
     title: "c-TF-IDF: describing a cluster",
     summary: "Treat each cluster as one big document and score words that are frequent in it but rare elsewhere.",
     body: [

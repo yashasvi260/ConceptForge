@@ -8,7 +8,7 @@ export const challenges: ChallengeItem[] = [
     correctIndex: 1,
     hint: "You don't know the labels yet.",
     explanation: "With no labels, clustering finds the groups; you can later name them and even turn them into labels for a classifier.",
-    relatedStepId: "no-labels",
+    relatedStepId: "cluster-goal",
   },
   {
     id: "why-umap",
@@ -17,7 +17,7 @@ export const challenges: ChallengeItem[] = [
     correctIndex: 1,
     hint: "Look at the similarity histogram.",
     explanation: "Distances concentrate in high dimensions; a low-dimensional projection that keeps neighbours together gives density clustering clearer contrast.",
-    relatedStepId: "why-reduce",
+    relatedStepId: "reduce",
   },
   {
     id: "min-cluster-size",
@@ -35,7 +35,7 @@ export const challenges: ChallengeItem[] = [
     correctIndex: 1,
     hint: "Density methods don't force every point into a group.",
     explanation: "−1 is noise: the point sits in a sparse region. Unlike k-means, HDBSCAN is allowed to leave it unassigned.",
-    relatedStepId: "density",
+    relatedStepId: "hdbscan",
   },
   {
     id: "ctfidf-score",
@@ -44,6 +44,6 @@ export const challenges: ChallengeItem[] = [
     correctIndex: 1,
     hint: "Term frequency × inverse frequency across clusters.",
     explanation: "Words common in one cluster but rare overall are distinctive; words spread across all clusters get a low inverse-frequency weight.",
-    relatedStepId: "ctfidf",
+    relatedStepId: "topic-words",
   },
 ];

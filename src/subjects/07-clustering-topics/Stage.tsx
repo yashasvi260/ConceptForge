@@ -3,6 +3,10 @@ import type { StageProps } from "../../core/types";
 import { DEFAULT_PARAMS, usePipeline, type ExtraDoc, type Params } from "./usePipeline";
 import { AddDoc, DensityView, HdbscanView, KeywordsView, NamesView, RecapView } from "./views/ClusterViews";
 import { CurseView, EmbedView, IntroView, UmapView } from "./views/MapViews";
+import { ScoresLab, SilhouetteLab, TableLab } from "./views/labs/GoalLabs";
+
+/** Concept labs of the deep lessons: recorded results, no live pipeline. */
+const LABS: Record<string, () => React.JSX.Element> = { "goal-scores": ScoresLab, "goal-table": TableLab, "goal-silhouette": SilhouetteLab };
 
 export function Stage({ step }: StageProps) {
   // One pipeline shared by every step, so a setting changed on one step carries to the next.
@@ -37,7 +41,9 @@ export function Stage({ step }: StageProps) {
       return <NamesView run={run} onAdd={add} />;
     case "recap":
       return <RecapView />;
-    default:
-      return null;
+    default: {
+      const Lab = LABS[step.view];
+      return Lab ? <Lab /> : null;
+    }
   }
 }

@@ -1,0 +1,18 @@
+{
+  "cluster-scores": {
+    "code": "# Cluster all 3,080 BANKING77 test queries (77 intents) with k-means on MiniLM vectors, then score the clusters\n# against the intents the algorithm never saw. Watch purity climb with k while ARI and AMI peak and fall.\nimport csv, io, urllib.request\nimport numpy as np\nfrom sentence_transformers import SentenceTransformer\nfrom sklearn.cluster import KMeans\nfrom sklearn.metrics import adjusted_mutual_info_score, adjusted_rand_score, silhouette_score\n\nURL = \"https://raw.githubusercontent.com/PolyAI-LDN/task-specific-datasets/master/banking_data/test.csv\"\nrows = list(csv.DictReader(io.StringIO(urllib.request.urlopen(URL).read().decode())))\ntexts, intents = [r[\"text\"] for r in rows], [r[\"category\"] for r in rows]\ny = np.unique(intents, return_inverse=True)[1]\nX = SentenceTransformer(\"sentence-transformers/all-MiniLM-L6-v2\", device=\"cpu\").encode(texts, normalize_embeddings=True)\n\ndef purity(labels):\n    return sum(np.bincount(y[labels == c]).max() for c in np.unique(labels)) / len(y)\n\nprint(len(texts), \"queries,\", y.max() + 1, \"intents\")\nfor k in (20, 77, 300):\n    labels = KMeans(k, n_init=10, random_state=0).fit_predict(X)\n    print(f\"k={k:3d}  purity {purity(labels):.3f}  ARI {adjusted_rand_score(y, labels):.3f}  AMI {adjusted_mutual_info_score(y, labels):.3f}  silhouette {silhouette_score(X, labels, metric='cosine'):.3f}\")\n",
+    "output": "3080 queries, 77 intents\nk= 20  purity 0.244  ARI 0.232  AMI 0.615  silhouette 0.171\nk= 77  purity 0.642  ARI 0.500  AMI 0.735  silhouette 0.232\nk=300  purity 0.843  ARI 0.358  AMI 0.658  silhouette 0.226",
+    "ranAt": "2026-12-03",
+    "image": "python:3.12-slim",
+    "packages": {
+      "torch": "2.15.0",
+      "transformers": "5.22.2",
+      "sentence-transformers": "6.2.0",
+      "sentencepiece": "0.2.3",
+      "scikit-learn": "1.7.2",
+      "umap-learn": "0.6.0",
+      "hdbscan": "0.8.44",
+      "bertopic": "0.17.4"
+    }
+  }
+}

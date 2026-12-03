@@ -1,0 +1,55 @@
+/** Typed access to Module 07's recorded results (scripts/make-m07-lesson-data.mjs) and the arithmetic the labs share. */
+import raw from "./lesson.json";
+
+export interface Score { clusters: number; noise: number; ari: number; ami: number; ari_clustered: number | null; purity: number }
+interface Spread { mean: number; sd: number; min: number; max: number }
+export interface KmeansRow extends Score { k: number; inertia: number; silhouette: number }
+
+export const M07 = raw as unknown as {
+  source: string;
+  labels: { id: string; source: string; theme: string }[];
+  texts: string[];
+  y: number[];
+  baselines: {
+    random18: Record<"ari" | "ami" | "purity", Spread>;
+    one_cluster: Score;
+    singletons: Score;
+    themes_as_clusters: Score;
+    truth: Score;
+    silhouette_truth: number;
+    kmeans_by_k: Record<string, Score>;
+  };
+  kmeans_sweep: KmeansRow[];
+  topics: { assign: number[]; score: Score; majority: Record<string, { intent: string; share: number; size: number }> };
+};
+
+export const IDS = M07.labels.map((l) => l.id);
+export const Y = M07.y;
+
+/** Clusters × labels counts; noise (−1) is left out. Rows follow the sorted cluster ids. */
+export function contingency(assign: number[], truth: number[] = Y): { ids: number[]; table: number[][] } {
+  const ids = [...new Set(assign)].filter((c) => c !== -1).sort((a, b) => a - b);
+  const table = ids.map(() => new Array<number>(IDS.length).fill(0));
+  assign.forEach((c, i) => { if (c !== -1) table[ids.indexOf(c)]![truth[i]!]! += 1; });
+  return { ids, table };
+}
+
+const pairs = (n: number) => (n * (n - 1)) / 2;
+
+/** Adjusted Rand index, with noise treated as one more cluster (as scikit-learn does). */
+export function ari(assign: number[], truth: number[] = Y): number {
+  const cs = [...new Set(assign)];
+  const t = cs.map(() => new Array<number>(Math.max(...truth) + 1).fill(0));
+  assign.forEach((c, i) => { t[cs.indexOf(c)]![truth[i]!]! += 1; });
+  const index = t.flat().reduce((s, n) => s + pairs(n), 0);
+  const a = t.reduce((s, r) => s + pairs(r.reduce((x, y) => x + y, 0)), 0);
+  const b = t[0]!.map((_, j) => t.reduce((s, r) => s + r[j]!, 0)).reduce((s, n) => s + pairs(n), 0);
+  const expected = (a * b) / pairs(truth.length);
+  return (index - expected) / ((a + b) / 2 - expected);
+}
+
+/** k-means runs with a recorded score, sorted by k (the sweep plus k = 54 and 180). */
+export const KMEANS: (Score & { k: number })[] = [
+  ...M07.kmeans_sweep,
+  ...["54", "180"].map((k) => ({ k: Number(k), ...M07.baselines.kmeans_by_k[k]! })),
+].sort((a, b) => a.k - b.k);
