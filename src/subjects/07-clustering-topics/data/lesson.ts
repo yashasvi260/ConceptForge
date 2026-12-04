@@ -32,6 +32,15 @@ export const M07 = raw as unknown as {
   umap5: number[][];
   concentration: { minilm_384: number };
   before_clustering: Record<string, Record<"hdbscan10" | "kmeans18", Score>>;
+  layout2d: [number, number][];
+  hdbscan_sweep: { min_cluster_size: number; eom: Score; leaf: Score; seeds_eom: Record<"ari" | "noise" | "clusters", Spread> }[];
+  hdbscan_ref: { labels: number[]; glosh: number[]; tree_default: number; tree_exact: number; persistence: number[] };
+  min_samples: Record<string, Score>;
+  dbscan: (Score & { eps: number })[];
+  umap_grid: (Score & { n_neighbors: number; min_dist: number; n_components: number; trust10: number })[];
+  umap_seed_spread: ({ n_neighbors: number; min_dist: number; n_components: number } & Record<"ari" | "noise" | "clusters" | "trust10", Spread>)[];
+  umap_ab: Record<string, [number, number]>;
+  umap_graph: { sigma: number[]; rho: number[]; sum: number; trust_umap5: number; trust_layout2d: number };
   reduce: {
     uniform: Record<string, { contrast: number; core_ratio: number }>;
     explained: number[];

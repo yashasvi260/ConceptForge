@@ -184,6 +184,15 @@ for nn in (5, 15, 30, 50):
             grid.append({"n_neighbors": nn, "min_dist": md, "n_components": nc, "trust10": r4(trustworthiness(X, Z, n_neighbors=10, metric="cosine")), **score(hdb(Z))})
 R["umap_grid"] = grid
 R["umap_seeds"] = mean_sd([score(hdb(umap_fit(seed=s))) for s in SEEDS])
+spread = []
+for nn, md, nc in [(5, 0.0, 5), (15, 0.0, 5), (30, 0.0, 5), (50, 0.0, 5), (15, 0.1, 5), (15, 0.5, 5), (15, 0.0, 2), (15, 0.0, 10)]:
+    rows = []
+    for s in SEEDS:
+        Z = umap_fit(nn, nc, md, seed=s)
+        rows.append({**score(hdb(Z)), "trust10": r4(trustworthiness(X, Z, n_neighbors=10, metric="cosine"))})
+    spread.append({"n_neighbors": nn, "min_dist": md, "n_components": nc, **mean_sd(rows, ("ari", "noise", "clusters", "trust10"))})
+R["umap_seed_spread"] = spread
+R["umap_ab"] = {str(md): [r4(v) for v in umap.umap_.find_ab_params(1.0, md)] for md in (0.0, 0.1, 0.5)}
 log("umap done")
 
 # ---------------------------------------------------------------- HDBSCAN (lesson 6)
@@ -195,6 +204,13 @@ for mcs in (5, 10, 15, 20, 30, 40, 60, 90):
         row[method] = score(hdb(Z5, mcs, cluster_selection_method=method))
     row["seeds_eom"] = mean_sd([score(hdb(umap_fit(seed=s), mcs)) for s in SEEDS], ("ari", "noise", "clusters"))
     R["hdbscan_sweep"].append(row)
+# Reference for the lesson 6 exercises and labs, on the coordinates stored for the browser (rounded to 3 decimals).
+Zr = np.round(Z5, 3)
+hr = hdbscan.HDBSCAN(min_cluster_size=10).fit(Zr)
+R["hdbscan_ref"] = {"labels": hr.labels_.tolist(), "glosh": np.round(hr.outlier_scores_, 4).tolist(),
+                    "tree_default": r4(hr.single_linkage_tree_.to_numpy()[:, 2].sum()),
+                    "tree_exact": r4(hdbscan.HDBSCAN(min_cluster_size=10, approx_min_span_tree=False).fit(Zr).single_linkage_tree_.to_numpy()[:, 2].sum()),
+                    "persistence": np.round(hr.cluster_persistence_, 4).tolist()}
 R["min_samples"] = {str(ms): score(hdb(Z5, 10, min_samples=ms)) for ms in (1, 5, 10, 30)}
 R["dbscan"] = [{"eps": eps, **score(DBSCAN(eps=eps, min_samples=5).fit_predict(Z5))} for eps in (0.1, 0.2, 0.3, 0.5, 0.8, 1.2)]
 # themes: do the big clusters line up with the broad themes?
@@ -309,6 +325,15 @@ log("flan done")
 Z2 = umap_fit(n_components=2, min_dist=0.1)
 Zall = np.concatenate([E["minilm"], Enew["minilm"]]); scale = float(np.abs(Zall).max()); q = np.round(Zall / scale * 127).astype(np.int8)
 R["vectors"] = {"model": MODELS["minilm"], "dim": 384, "scale": scale / 127, "int8_b64": base64.b64encode(q.tobytes()).decode(), "max_error": float(np.abs(q * scale / 127 - Zall).max())}
+# umap-learn's own graph on the stored (int8) vectors, as the reference for the lesson 5 exercises.
+Vq = q[: len(docs)].astype(np.float64) * (scale / 127)
+mq = umap.UMAP(n_neighbors=15, n_components=5, min_dist=0.0, metric="cosine", random_state=42).fit(Vq)
+R["umap_graph"] = {"sigma": np.round(mq._sigmas, 6).tolist(), "rho": np.round(mq._rhos, 6).tolist(), "sum": r4(mq.graph_.sum()),
+                   "trust_umap5": r4(trustworthiness(Vq, np.round(Z5, 3), n_neighbors=10, metric="cosine")),
+                   "trust_layout2d": r4(trustworthiness(Vq, np.round(Z2, 3), n_neighbors=10, metric="cosine"))}
+# HDBSCAN on the stored 384-D vectors themselves (no UMAP), for lesson 6's outliers-before-and-after table.
+hraw = hdbscan.HDBSCAN(min_cluster_size=10).fit(Vq)
+R["hdbscan_raw"] = {"labels": hraw.labels_.tolist(), "glosh": np.round(hraw.outlier_scores_, 4).tolist()}
 R["layout2d"] = np.round(Z2, 3).tolist()
 R["umap5"] = np.round(Z5, 3).tolist()
 print(json.dumps(R, default=lambda o: o.tolist() if hasattr(o, "tolist") else int(o) if isinstance(o, np.integer) else str(o)))

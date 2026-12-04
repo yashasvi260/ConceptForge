@@ -5,6 +5,8 @@ import { Stage } from "../../Stage";
 import { agreementByQuery, pairSims, tfidfVectors } from "../../data/embed";
 import { runKmeans } from "../../data/kmeans";
 import { nearest, spreadFor } from "../../data/reduce";
+import { edges, knnGraph } from "../../data/umapGraph";
+import { cutRun, defaultTree, hdbscanRun } from "../../data/hdbscanLab";
 import { IDS, KMEANS, M07, ari, contingency } from "../../data/lesson";
 import { content } from "../../deep";
 import { steps } from "../../steps";
@@ -167,5 +169,82 @@ describe("lesson 4 labs", () => {
   it("the neighbourhood lab compares 384-D and UMAP 5-D for one query", () => {
     open("reduce-neighbours");
     expect(status().textContent).toMatch(/^In 384-D the 10th neighbour is at \d\.\d{3} of the median distance; in UMAP 5-D at 0\.0\d{2}\. UMAP keeps \d+ of the 10/);
+  });
+});
+
+describe("lesson 5 graph agrees with umap-learn", () => {
+  it("rho and sigma equal umap-learn's for every query (n_neighbors 15)", () => {
+    const g = knnGraph(15);
+    g.rho.forEach((r, i) => expect(r).toBeCloseTo(M07.umap_graph.rho[i]!, 4));
+    g.sigma.forEach((s, i) => expect(Math.abs(s - M07.umap_graph.sigma[i]!)).toBeLessThan(2e-4));
+  });
+  it("the fuzzy union's weights add up to umap-learn's graph", () => {
+    const pairs = new Map<string, number>();
+    for (let i = 0; i < M07.y.length; i++) for (const e of edges(i, 15)) pairs.set(`${Math.min(i, e.j)}:${Math.max(i, e.j)}`, e.union);
+    const sum = 2 * [...pairs.values()].reduce((a, b) => a + b, 0); // the symmetric matrix holds each pair twice
+    expect(Math.abs(sum - M07.umap_graph.sum)).toBeLessThan(0.1);
+  });
+  it("query 13's row matches the worked table", () => {
+    const row = edges(13, 15);
+    expect(row[0]!.union).toBeCloseTo(1, 6);
+    expect(row.filter((e) => e.back === 0)).toHaveLength(10);
+    expect(row[1]!.out).toBeCloseTo(0.573, 3);
+  });
+});
+
+describe("lesson 5 labs", () => {
+  it("the graph lab opens on query 13", () => {
+    open("umap-graph");
+    expect(status().textContent).toMatch(/^Query #13: ρ = 0\.444, σ = \d\.\d{3}\..* 10 of its 14 edges run one way only/);
+  });
+  it("the settings lab opens on BERTopic's defaults", () => {
+    open("umap-settings");
+    expect(status().textContent).toMatch(/^n_neighbors 15, min_dist 0, 5 dimensions: trustworthiness 0\.9900; HDBSCAN finds 18 clusters with 0\.9% noise, ARI 0\.910 with seed 42, 0\.863 on average over seeds 0–4 \(0\.834–0\.878\)/);
+  });
+  it("the map lab runs UMAP and HDBSCAN when asked", async () => {
+    open("umap-map");
+    expect(status().textContent).toMatch(/press Run/);
+    fireEvent.click(screen.getByRole("button", { name: /Run UMAP/ }));
+    await screen.findByText(/HDBSCAN finds \d+ clusters/, undefined, { timeout: 20000 });
+    expect(screen.getAllByTestId("doc-point")).toHaveLength(540);
+  }, 30000);
+});
+
+describe("lesson 6 HDBSCAN agrees with the recordings", () => {
+  it("the exact spanning tree weighs what the hdbscan library's exact tree weighs", () => {
+    const total = defaultTree().edges.reduce((a, e) => a + e.w, 0);
+    expect(Math.abs(total - M07.hdbscan_ref.tree_exact)).toBeLessThan(1e-3);
+  });
+  it("a single cut at 0.55 gives 17 clusters and 4.1% noise, as in the worked table", () => {
+    const r = cutRun(0.55);
+    expect(r.clusters).toBe(17);
+    expect(r.noise).toBeCloseTo(0.0407, 3);
+    expect(r.ari).toBeCloseTo(0.848, 3);
+  });
+  it("live HDBSCAN reproduces the recorded sweep and the library's labels", () => {
+    for (const row of M07.hdbscan_sweep.filter((r) => r.min_cluster_size <= 30)) {
+      const r = hdbscanRun(row.min_cluster_size);
+      expect(r.clusters).toBe(row.eom.clusters);
+      expect(r.noise).toBeCloseTo(row.eom.noise, 3);
+      expect(Math.abs(r.ari - row.eom.ari)).toBeLessThan(0.002);
+    }
+    const lib = M07.hdbscan_ref.labels;
+    const run = hdbscanRun(10);
+    expect(run.labels.map((l, i) => (l < 0) === (lib[i]! < 0)).every(Boolean)).toBe(true);
+  });
+});
+
+describe("lesson 6 labs", () => {
+  it("the cut lab opens at 0.55 and compares with HDBSCAN", () => {
+    open("hdbscan-cut");
+    expect(status().textContent).toMatch(/^Cut at 0\.55: 17 clusters, 4\.1% noise, ARI 0\.848\. HDBSCAN.*18 clusters, 0\.9% noise, ARI 0\.910/);
+  });
+  it("the size lab opens at 10 with the seed mean", () => {
+    open("hdbscan-size");
+    expect(status().textContent).toMatch(/^min_cluster_size 10: 18 clusters, 0\.9% noise, ARI 0\.910 \(mean 0\.863 over five UMAP seeds\)/);
+  });
+  it("the noise lab lists the noise queries among the top GLOSH scores", () => {
+    open("hdbscan-noise");
+    expect(status().textContent).toMatch(/^5 of 540 queries are noise \(0\.9%\); all 5 are among the \d+ highest GLOSH scores\. k-means \(k = 18\) put them in \d+ different clusters\./);
   });
 });

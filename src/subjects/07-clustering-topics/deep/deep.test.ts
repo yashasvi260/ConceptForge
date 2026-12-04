@@ -153,6 +153,30 @@ const WRONG: [step: string, part: string, code: string][] = [
   ["reduce", "p2", edited("reduce", "p2", "Xc @ Vt[:k].T", "Xc @ Vt[:, :k]")],
   // A point is its own neighbour.
   ["reduce", "p3", edited("reduce", "p3", "    np.fill_diagonal(D, np.inf)\n", "")],
+  // rho from the point itself (distance 0) instead of the nearest other point.
+  ["umap", "p1", edited("umap", "p1", "rho[i] = others[others > 0].min()", "rho[i] = row.min()")],
+  // Search steps the wrong way: grows sigma when the weights are already too big.
+  ["umap", "p1", edited("umap", "p1", "if total > target:  # weights too big: shrink sigma", "if total < target:")],
+  // Weights from d, not d − rho: the nearest neighbour no longer gets 1.
+  ["umap", "p2", edited("umap", "p2", "np.exp(-max(0.0, dij - rho[i]) / sigma[i])", "np.exp(-dij / sigma[i])")],
+  // Adds the two directions: weights above 1.
+  ["umap", "p2", edited("umap", "p2", "return W + W.T - W * W.T", "return W + W.T")],
+  // Counts every neighbour in Z, not only how far beyond k it ranked.
+  ["umap", "p3", edited("umap", "p3", "np.maximum(Rx[np.arange(n)[:, None], nz] - k, 0).sum()", "Rx[np.arange(n)[:, None], nz].sum()")],
+  // A point is its own nearest neighbour in Z.
+  ["umap", "p3", edited("umap", "p3", "np.argsort(Dz + np.diag(np.full(n, np.inf)), axis=1", "np.argsort(Dz, axis=1")],
+  // Counts the point itself as its own nearest neighbour.
+  ["hdbscan", "p1", edited("hdbscan", "p1", "[:, min_samples]  # column 0", "[:, min_samples - 1]  # column 0")],
+  // Plain distance: ignores the core distances.
+  ["hdbscan", "p1", edited("hdbscan", "p1", "M = np.maximum(pdist(Z), np.maximum(core[:, None], core[None, :]))", "M = pdist(Z)")],
+  // Never updates the cheapest links, so every point hangs off point 0.
+  ["hdbscan", "p2", edited("hdbscan", "p2", "        best[closer] = M[j][closer]\n", "")],
+  // Takes the most expensive link.
+  ["hdbscan", "p2", edited("hdbscan", "p2", "j = int(np.where(in_tree, np.inf, best).argmin())", "j = int(np.where(in_tree, -np.inf, best).argmax())")],
+  // Keeps every group, however small: no noise.
+  ["hdbscan", "p3", edited("hdbscan", "p3", "keep = size[group] >= min_size", "keep = size[group] >= 1")],
+  // Joins the LONG edges.
+  ["hdbscan", "p3", edited("hdbscan", "p3", "        if w <= eps:", "        if w > eps:")],
 ];
 
 describe("wrong answers fail", () => {

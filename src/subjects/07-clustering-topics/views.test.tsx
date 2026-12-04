@@ -11,11 +11,11 @@ import { Stage } from "./Stage";
 import { steps } from "./steps";
 
 const renderStep = (view: string) => {
-  const i = steps.findIndex((s) => s.view === view);
-  expect(i, view).toBeGreaterThanOrEqual(0);
+  // Views a converted (deep) step no longer uses are rendered directly; they're kept until the old views are retired.
+  const i = Math.max(0, steps.findIndex((s) => s.view === view));
   return render(
     <OllamaProvider>
-      <Stage step={steps[i]!} stepIndex={i} />
+      <Stage step={{ ...steps[i]!, view }} stepIndex={i} />
     </OllamaProvider>,
   );
 };

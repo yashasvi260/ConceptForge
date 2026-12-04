@@ -7,6 +7,8 @@ import { CompareLab, NeighboursLab, PairsLab } from "./views/labs/EmbedLabs";
 import { ScoresLab, SilhouetteLab, TableLab } from "./views/labs/GoalLabs";
 import { ChooseKLab, FarLab, StepsLab } from "./views/labs/KmeansLabs";
 import { CurseLab, NeighbourhoodLab, SpacesLab } from "./views/labs/ReduceLabs";
+import { GraphLab, MapLab, SettingsLab } from "./views/labs/UmapLabs";
+import { CutLab, NoiseLab, SizeLab } from "./views/labs/HdbscanLabs";
 
 /** Concept labs of the deep lessons: recorded results, no live pipeline. */
 const LABS: Record<string, () => React.JSX.Element> = {
@@ -14,6 +16,8 @@ const LABS: Record<string, () => React.JSX.Element> = {
   "embed-neighbours": NeighboursLab, "embed-pairs": PairsLab, "embed-compare": CompareLab,
   "kmeans-steps": StepsLab, "kmeans-k": ChooseKLab, "kmeans-far": FarLab,
   "reduce-curse": CurseLab, "reduce-spaces": SpacesLab, "reduce-neighbours": NeighbourhoodLab,
+  "umap-graph": GraphLab, "umap-map": MapLab, "umap-settings": SettingsLab,
+  "hdbscan-cut": CutLab, "hdbscan-size": SizeLab, "hdbscan-noise": NoiseLab,
 };
 
 export function Stage({ step }: StageProps) {

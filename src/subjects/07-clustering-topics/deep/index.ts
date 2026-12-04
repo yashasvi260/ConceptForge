@@ -4,9 +4,11 @@ import { deepData } from "./data";
 import { embedDocs } from "./embed-docs";
 import { kmeans } from "./kmeans";
 import { reduce } from "./reduce";
+import { umap } from "./umap";
+import { hdbscan } from "./hdbscan";
 
 /** Module 07's deep lessons by step id, loaded on demand (see index.ts loadDeep). */
 export const content: DeepContent = {
-  lessons: { "cluster-goal": clusterGoal, "embed-docs": embedDocs, kmeans, reduce },
+  lessons: { "cluster-goal": clusterGoal, "embed-docs": embedDocs, kmeans, reduce, umap, hdbscan },
   data: deepData,
 };
