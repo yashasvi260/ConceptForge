@@ -38,7 +38,7 @@ export function NeighboursLab() {
       <DataTable
         label="Nearest neighbours"
         head={["cosine", "intent", "query"]}
-        rows={nn.map(({ j, sim }) => [f3(sim), `${Y[j] === Y[q] ? "✓" : "✗"} ${IDS[Y[j]!]}`, M07.texts[j]!])}
+        rows={nn.map(({ j, sim }) => [f3(sim), `${Y[j] === Y[q] ? "✓" : "✗"}\u00a0${IDS[Y[j]!]}`, M07.texts[j]!])}
       />
       <Status>
         {hits} of 10 neighbours share the intent ({IDS[intent]}). Agreement for this intent: {f3(ofIntent)}; for all 540 queries: {f3(overall)}.

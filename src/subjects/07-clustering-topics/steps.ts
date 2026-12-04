@@ -33,15 +33,17 @@ export const steps: LessonStep[] = [
   },
   {
     id: "kmeans",
+    deep: true,
     title: "k-means: clusters when you know k",
-    summary: "The classic centroid method needs the number of clusters up front and puts every point in one.",
+    summary: "Assign every point to its nearest centre, move each centre to its points' mean, repeat. Simple and fast, but it needs k, a good start, and puts every point in a cluster.",
     body: [
-      "**k-means** places k centres, assigns each point to the nearest, moves each centre to the mean of its points, and repeats. It is fast and works well when you know k and the groups are compact.",
-      "It can't say \"this point fits nowhere\", and you rarely know k. The silhouette can suggest one, but it measures separation, not meaning.",
+      "**Lloyd's algorithm** can only lower inertia, so it always stops, but at a local minimum: the same k = 18 gives ARI from 0.55 to 0.86 depending on the start.",
+      "Plain k-means++ barely beats random starts on 384-D vectors (0.723 vs 0.715); scikit-learn's greedy k-means++ reaches 0.790. Inertia can't choose k, and the silhouette picks 16 for 18 intents.",
     ],
-    tryIt: "Compare the k with the best silhouette and the k with the best ARI.",
-    keyTakeaway: "k-means needs k and assigns every point; density methods (later) need neither.",
-    view: "goal-silhouette",
+    tryIt: "Run Lloyd's iterations from random, k-means++ and greedy starts with a few seeds each.",
+    keyTakeaway: "Use greedy k-means++ with several runs, choose k for the clusters' use, and remember every point is forced into a cluster.",
+    callout: "inertia = Σ ‖x − nearest centre‖²",
+    view: "kmeans-steps",
   },
   {
     id: "reduce",

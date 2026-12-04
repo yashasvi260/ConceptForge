@@ -19,9 +19,10 @@ const { vectors, layout2d, umap5, ...results } = R;
 const out = {
   source: B.source, totals: B.totals, dropped_in_test: B.dropped_in_test, labels: B.labels,
   texts: B.docs.map((d) => d.text), y: B.docs.map((d) => ids.indexOf(d.label)),
-  fresh: { texts: B.fresh.map((d) => d.text), y: B.fresh.map((d) => ids.indexOf(d.label)) },
   vectors, layout2d, umap5,
   ...results,
+  // The held-back queries and what the recorded pipeline did with them, in one object.
+  fresh: { texts: B.fresh.map((d) => d.text), y: B.fresh.map((d) => ids.indexOf(d.label)), ...R.fresh },
   silhouette_truth: R.baselines.silhouette_truth,
   names: { model: N.model, ollama: N.ollamaVersion, byTopic: names },
 };

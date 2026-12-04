@@ -24,7 +24,7 @@ const MODULES = {
   "07": {
     dir: "src/subjects/07-clustering-topics/deep",
     packages: { ...BASE, "scikit-learn": "1.7.2", "umap-learn": "0.6.0", hdbscan: "0.8.44", bertopic: "0.17.4" },
-    ids: ["cluster-scores", "embed-compare"],
+    ids: ["cluster-scores", "embed-compare", "kmeans-k"],
   },
   "02": {
     dir: "src/subjects/02-tokens-embeddings/deep",

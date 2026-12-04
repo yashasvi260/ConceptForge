@@ -89,6 +89,43 @@ for init in ("random", "k-means++"):
         rows.append({"inertia": m.inertia_, "iters": m.n_iter_, "ari": ari(y, m.labels_)})
     inits[init] = {k: {"mean": r4(np.mean([r[k] for r in rows])), "min": r4(min(r[k] for r in rows)), "max": r4(max(r[k] for r in rows))} for k in ("inertia", "iters", "ari")}
 R["kmeans_init"] = inits
+
+# The exercises' own numpy k-means from three kinds of start, 100 seeds each: plain k-means++ barely beats random
+# starts here; scikit-learn's greedy variant (2 + ln k candidates per centre) is what makes the difference.
+Xd = X.astype(np.float64)
+def sqd(Z, C): return np.maximum((Z ** 2).sum(1)[:, None] - 2 * Z @ C.T + (C ** 2).sum(1)[None, :], 0)
+def lloyd(Z, C, max_iter=100):
+    lab = sqd(Z, C).argmin(1)
+    for it in range(1, max_iter + 1):
+        C = np.array([Z[lab == c].mean(0) if (lab == c).any() else C[c] for c in range(len(C))])
+        new = sqd(Z, C).argmin(1)
+        if (new == lab).all(): break
+        lab = new
+    return lab, float(sqd(Z, C)[np.arange(len(Z)), lab].sum()), it
+def start_random(Z, k, rng): return Z[rng.choice(len(Z), k, replace=False)]
+def start_pp(Z, k, rng, trials=1):
+    C = [Z[rng.integers(len(Z))]]; d = sqd(Z, C[0][None])[:, 0]
+    for _ in range(k - 1):
+        cand = rng.choice(len(Z), trials, p=d / d.sum())
+        nds = [np.minimum(d, sqd(Z, Z[c][None])[:, 0]) for c in cand]
+        b = int(np.argmin([nd.sum() for nd in nds])); C.append(Z[cand[b]]); d = nds[b]
+    return np.array(C)
+starts = {"random": start_random, "k-means++": start_pp, "greedy k-means++": lambda Z, k, rng: start_pp(Z, k, rng, 2 + int(np.log(k)))}
+R["kmeans_numpy"] = {}
+for name, start in starts.items():
+    rows = []
+    for s in range(100):
+        C0 = start(Xd, 18, np.random.default_rng(s)); lab, inertia, it = lloyd(Xd, C0)
+        rows.append({"start": float(sqd(Xd, C0).min(1).sum()), "inertia": inertia, "iters": it, "ari": ari(y, lab)})
+    R["kmeans_numpy"][name] = {k: {"mean": r4(np.mean([r[k] for r in rows])), "min": r4(min(r[k] for r in rows)), "max": r4(max(r[k] for r in rows))} for k in rows[0]}
+sk = [KMeans(18, n_init=1, random_state=s).fit(X) for s in range(100)]
+R["kmeans_numpy"]["scikit-learn"] = {"start": None, **{k: {"mean": r4(np.mean(v)), "min": r4(min(v)), "max": r4(max(v))} for k, v in
+    (("inertia", [m.inertia_ for m in sk]), ("iters", [m.n_iter_ for m in sk]), ("ari", [ari(y, m.labels_) for m in sk]))}}
+# One k = 18 run kept whole: every query's cluster and distance to its centre, and where the held-back queries land.
+m18 = KMeans(18, n_init=10, random_state=0).fit(X)
+R["kmeans18"] = {"assign": m18.labels_.tolist(), "dist": np.round(np.linalg.norm(X - m18.cluster_centers_[m18.labels_], axis=1), 4).tolist(),
+                 "fresh_assign": m18.predict(Enew["minilm"]).tolist(), "score": score(m18.labels_)}
+log("kmeans numpy", {k: v["ari"]["mean"] for k, v in R["kmeans_numpy"].items()})
 log("kmeans done")
 
 # ---------------------------------------------------------------- dimensions (lesson 4)

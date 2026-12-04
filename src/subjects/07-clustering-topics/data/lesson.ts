@@ -24,6 +24,8 @@ export const M07 = raw as unknown as {
     kmeans_by_k: Record<string, Score>;
   };
   kmeans_sweep: KmeansRow[];
+  kmeans18: { assign: number[]; dist: number[]; fresh_assign: number[]; score: Score };
+  fresh: { texts: string[]; y: number[]; majority_match: number };
   topics: { assign: number[]; score: Score; majority: Record<string, { intent: string; share: number; size: number }> };
 };
 

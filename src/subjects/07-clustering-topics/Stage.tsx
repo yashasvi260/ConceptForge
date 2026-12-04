@@ -5,11 +5,13 @@ import { AddDoc, DensityView, HdbscanView, KeywordsView, NamesView, RecapView } 
 import { CurseView, EmbedView, IntroView, UmapView } from "./views/MapViews";
 import { CompareLab, NeighboursLab, PairsLab } from "./views/labs/EmbedLabs";
 import { ScoresLab, SilhouetteLab, TableLab } from "./views/labs/GoalLabs";
+import { ChooseKLab, FarLab, StepsLab } from "./views/labs/KmeansLabs";
 
 /** Concept labs of the deep lessons: recorded results, no live pipeline. */
 const LABS: Record<string, () => React.JSX.Element> = {
   "goal-scores": ScoresLab, "goal-table": TableLab, "goal-silhouette": SilhouetteLab,
   "embed-neighbours": NeighboursLab, "embed-pairs": PairsLab, "embed-compare": CompareLab,
+  "kmeans-steps": StepsLab, "kmeans-k": ChooseKLab, "kmeans-far": FarLab,
 };
 
 export function Stage({ step }: StageProps) {

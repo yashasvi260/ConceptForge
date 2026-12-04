@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { Stage } from "../../Stage";
 import { agreementByQuery, pairSims, tfidfVectors } from "../../data/embed";
+import { runKmeans } from "../../data/kmeans";
 import { IDS, KMEANS, M07, ari, contingency } from "../../data/lesson";
 import { content } from "../../deep";
 import { steps } from "../../steps";
@@ -94,5 +95,36 @@ describe("lesson 2 labs", () => {
     expect(status().textContent).toMatch(/bge-small-en-v1\.5 > all-mpnet-base-v2 > all-MiniLM-L6-v2 > TF-IDF\.$/);
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Score" }), "ari");
     expect(status().textContent).toMatch(/bge-small-en-v1\.5 > all-MiniLM-L6-v2 > all-mpnet-base-v2 > TF-IDF\.$/);
+  });
+});
+
+describe("lesson 3 k-means in TypeScript", () => {
+  it("inertia never rises and every run converges", () => {
+    for (const start of ["random", "kmeans++", "greedy"] as const) {
+      for (const seed of [0, 1, 2]) {
+        const steps = runKmeans(start, seed);
+        for (let i = 1; i < steps.length; i++) expect(steps[i]!.inertia).toBeLessThanOrEqual(steps[i - 1]!.inertia + 1e-9);
+        expect(steps[steps.length - 1]!.moved).toBe(0);
+      }
+    }
+  });
+  it("greedy starts begin lower than random ones (10 seeds)", () => {
+    const start = (s: "random" | "greedy") => [...Array(10).keys()].reduce((a, seed) => a + runKmeans(s, seed)[0]!.inertia, 0) / 10;
+    expect(start("greedy")).toBeLessThan(start("random") - 40);
+  });
+});
+
+describe("lesson 3 labs", () => {
+  it("the iteration lab reports a converged run", () => {
+    open("kmeans-steps");
+    expect(status().textContent).toMatch(/converges after \d+ iterations at inertia \d+\.\d and ARI 0\.\d{3}/);
+  });
+  it("the k lab shows the silhouette and ARI peaks", () => {
+    open("kmeans-k");
+    expect(status().textContent).toMatch(/^k = 18: inertia 197\.6 \(down 10\.3\).*Best silhouette at k = 16, best ARI at k = 18\./);
+  });
+  it("the forced-to-belong lab opens on the farthest query and reports the held-back match", () => {
+    open("kmeans-far");
+    expect(status().textContent).toMatch(/mostly charged_twice\): farthest member at distance 1\.132.*92\.8% of the 180 held-back queries/);
   });
 });

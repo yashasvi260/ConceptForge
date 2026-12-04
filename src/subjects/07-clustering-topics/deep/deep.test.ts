@@ -129,6 +129,18 @@ const WRONG: [step: string, part: string, code: string][] = [
   ["embed-docs", "p3", edited("embed-docs", "p3", "idf = np.log((1 + len(docs)) / (1 + df)) + 1", "idf = np.log(len(docs) / df) + 1")],
   // Document frequency from total occurrences, not from how many queries contain the word.
   ["embed-docs", "p3", edited("embed-docs", "p3", "df = (counts > 0).sum(axis=0)", "df = counts.sum(axis=0)")],
+  // Inertia from plain distances instead of squared ones.
+  ["kmeans", "p1", edited("kmeans", "p1", "inertia = sq_dist(X, C)[np.arange(len(X)), labels].sum()", "inertia = np.sqrt(sq_dist(X, C)[np.arange(len(X)), labels]).sum()")],
+  // One assign-and-average step, no loop to convergence.
+  ["kmeans", "p1", edited("kmeans", "p1", "        if (new == labels).all():\n            break\n", "        labels = new\n        break\n")],
+  // D instead of D².
+  ["kmeans", "p2", edited("kmeans", "p2", "d = sq_dist(np.asarray(X, dtype=float), np.asarray(C, dtype=float)).min(axis=1)", "d = np.sqrt(sq_dist(np.asarray(X, dtype=float), np.asarray(C, dtype=float))).min(axis=1)")],
+  // Distance to the FARTHEST chosen centre.
+  ["kmeans", "p2", edited("kmeans", "p2", ".min(axis=1)", ".max(axis=1)")],
+  // Keeps the candidate that lowers the total least.
+  ["kmeans", "p3", edited("kmeans", "p3", "best = int(np.argmin(", "best = int(np.argmax(")],
+  // Never updates the distances, so every draw uses the first centre's D².
+  ["kmeans", "p3", edited("kmeans", "p3", "        d = options[best]\n", "")],
 ];
 
 describe("wrong answers fail", () => {
