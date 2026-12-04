@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { Stage } from "../../Stage";
 import { agreementByQuery, pairSims, tfidfVectors } from "../../data/embed";
 import { runKmeans } from "../../data/kmeans";
+import { nearest, spreadFor } from "../../data/reduce";
 import { IDS, KMEANS, M07, ari, contingency } from "../../data/lesson";
 import { content } from "../../deep";
 import { steps } from "../../steps";
@@ -126,5 +127,45 @@ describe("lesson 3 labs", () => {
   it("the forced-to-belong lab opens on the farthest query and reports the held-back match", () => {
     open("kmeans-far");
     expect(status().textContent).toMatch(/mostly charged_twice\): farthest member at distance 1\.132.*92\.8% of the 180 held-back queries/);
+  });
+});
+
+describe("lesson 4 geometry agrees with the recordings", () => {
+  it("our queries: contrast 2.42 and 10th neighbour at 0.607 of the median", () => {
+    const s = spreadFor("queries");
+    expect(s.contrast).toBeCloseTo(M07.concentration.minilm_384, 2);
+    expect(s.coreRatio).toBeCloseTo(M07.reduce.spaces.raw_384!.core_ratio, 3);
+  });
+  it("uniform points concentrate as dimensions grow", () => {
+    const r = [2, 10, 384].map((d) => spreadFor(d).coreRatio);
+    expect(r[0]!).toBeLessThan(r[1]!);
+    expect(r[1]!).toBeLessThan(r[2]!);
+    expect(r[2]!).toBeGreaterThan(0.9);
+  });
+  it("10-NN kept by UMAP 5 and its same-intent rate match the recorded geometry", () => {
+    let kept = 0, same = 0;
+    for (let i = 0; i < M07.y.length; i++) {
+      const raw = new Set(nearest("raw", i).map((n) => n.j));
+      const um = nearest("umap5", i);
+      kept += um.filter((n) => raw.has(n.j)).length;
+      same += um.filter((n) => M07.y[n.j] === M07.y[i]).length;
+    }
+    expect(kept / 5400).toBeCloseTo(M07.reduce.spaces.umap_5!.keep10, 2);
+    expect(same / 5400).toBeCloseTo(M07.reduce.spaces.umap_5!.agree10, 2);
+  });
+});
+
+describe("lesson 4 labs", () => {
+  it("the distance lab opens on our queries", () => {
+    open("reduce-curse");
+    expect(status().textContent).toMatch(/^our 540 queries \(384-D\).*sits at 0\.607 of the median/);
+  });
+  it("the spaces lab opens on PCA 5 with HDBSCAN's recorded result", () => {
+    open("reduce-spaces");
+    expect(status().textContent).toMatch(/^PCA 5: keeps 54\.8% .* HDBSCAN finds 11 clusters with 22\.6% noise \(ARI 0\.326\)/);
+  });
+  it("the neighbourhood lab compares 384-D and UMAP 5-D for one query", () => {
+    open("reduce-neighbours");
+    expect(status().textContent).toMatch(/^In 384-D the 10th neighbour is at \d\.\d{3} of the median distance; in UMAP 5-D at 0\.0\d{2}\. UMAP keeps \d+ of the 10/);
   });
 });

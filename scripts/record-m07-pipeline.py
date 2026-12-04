@@ -152,6 +152,27 @@ spaces = {"raw_384": X}
 for k in (2, 5, 10, 50): spaces[f"pca_{k}"] = PCA(k, random_state=0).fit_transform(X)
 for k in (2, 5, 10): spaces[f"umap_{k}"] = umap_fit(n_components=k)
 R["before_clustering"] = {name: {"hdbscan10": score(hdb(Z)), "kmeans18": score(KMeans(18, n_init=10, random_state=0).fit_predict(Z))} for name, Z in spaces.items()}
+
+def pdist(Z):
+    s = (Z ** 2).sum(1); return np.sqrt(np.maximum(s[:, None] - 2 * Z @ Z.T + s[None, :], 0))
+def nn10(Dm):
+    Dm = Dm.copy(); np.fill_diagonal(Dm, np.inf); return np.argsort(Dm, axis=1, kind="stable")[:, :10]
+def core_ratio(Dm):
+    """Mean distance to the 10th other point (HDBSCAN's core distance at min_samples = 10) over the median pairwise distance."""
+    return r4(np.sort(Dm, axis=1)[:, 10].mean() / np.median(Dm[np.triu_indices(len(Dm), 1)]))
+REF = nn10(pdist(X))
+def geometry(Z):
+    Dm = pdist(Z); nn = nn10(Dm)
+    return {"keep10": r4(np.mean([len(set(a) & set(b)) / 10 for a, b in zip(nn, REF)])), "agree10": r4((y[nn] == y[:, None]).mean()), "core_ratio": core_ratio(Dm)}
+Zp = pca.transform(X)
+R["reduce"] = {
+    "uniform": {str(d): {"contrast": contrast(U), "core_ratio": core_ratio(pdist(U))} for d in (2, 5, 10, 20, 50, 100, 384) for U in [np.random.default_rng(1).random((540, d))]},
+    "explained": [r4(v) for v in pca.explained_variance_ratio_[:50]],
+    "pca_sweep": [{"dims": k, "variance": r4(cum[k - 1]), **geometry(Zp[:, :k]), "hdbscan10": score(hdb(Zp[:, :k])),
+                   "kmeans18": score(KMeans(18, n_init=10, random_state=0).fit_predict(Zp[:, :k]))} for k in (2, 3, 5, 10, 20, 30, 50, 100)],
+    "spaces": {name: geometry(Z) for name, Z in spaces.items()},
+}
+log("reduce", {k: v["core_ratio"] for k, v in R["reduce"]["spaces"].items()})
 log("dimensions done")
 
 # ---------------------------------------------------------------- UMAP (lesson 5)

@@ -5,6 +5,9 @@ export interface Score { clusters: number; noise: number; ari: number; ami: numb
 export interface Spread { mean: number; sd: number; min: number; max: number }
 export interface KmeansRow extends Score { k: number; inertia: number; silhouette: number }
 
+export interface Geometry { keep10: number; agree10: number; core_ratio: number }
+export interface PcaRow extends Geometry { dims: number; variance: number; hdbscan10: Score; kmeans18: Score }
+
 export interface Embedder { model: string; dim: number; knn10: number; kmeans18: Record<"ari" | "ami" | "purity", Spread> }
 
 export const M07 = raw as unknown as {
@@ -26,6 +29,15 @@ export const M07 = raw as unknown as {
   kmeans_sweep: KmeansRow[];
   kmeans18: { assign: number[]; dist: number[]; fresh_assign: number[]; score: Score };
   fresh: { texts: string[]; y: number[]; majority_match: number };
+  umap5: number[][];
+  concentration: { minilm_384: number };
+  before_clustering: Record<string, Record<"hdbscan10" | "kmeans18", Score>>;
+  reduce: {
+    uniform: Record<string, { contrast: number; core_ratio: number }>;
+    explained: number[];
+    pca_sweep: PcaRow[];
+    spaces: Record<string, Geometry>;
+  };
   topics: { assign: number[]; score: Score; majority: Record<string, { intent: string; share: number; size: number }> };
 };
 

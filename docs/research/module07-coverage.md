@@ -1,6 +1,6 @@
 # Module 07 coverage checklist (Text Clustering and Topic Modeling)
 
-Status: **plan approved 2026-12-03 (BANKING77, 9 lessons). Lessons 1–3 built; lessons 4–9 to do. Lesson 2 keeps MiniLM (BERTopic's default) although bge-small scores higher; lesson 9 must show the swap.** Data pipeline:
+Status: **plan approved 2026-12-03 (BANKING77, 9 lessons). Lessons 1–4 built; lessons 5–9 to do. Lesson 4 finds our 384-D queries behave like ~10-D random points (core distance / median 0.607), so the reason to reduce is flat density, not the full curse; UMAP keeps fewer exact neighbours than PCA 20 but packs them tight (0.015). Lesson 2 keeps MiniLM (BERTopic's default) although bge-small scores higher; lesson 9 must show the swap.** Data pipeline:
 `make-m07-banking-data.mjs` (18 intents × 30 queries, plus 10 new queries per intent) → `record-m07-pipeline.mjs`
 (Docker, pinned; `M07_IMAGE=<tag>` reuses a prebuilt image) → `recordings/07-topic-names.mjs` (gemma4:12b, 3 prompt
 variants × 18 topics) → `make-m07-lesson-data.mjs` (`data/lesson.json`).

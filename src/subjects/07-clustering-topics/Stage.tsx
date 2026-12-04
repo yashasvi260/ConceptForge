@@ -6,12 +6,14 @@ import { CurseView, EmbedView, IntroView, UmapView } from "./views/MapViews";
 import { CompareLab, NeighboursLab, PairsLab } from "./views/labs/EmbedLabs";
 import { ScoresLab, SilhouetteLab, TableLab } from "./views/labs/GoalLabs";
 import { ChooseKLab, FarLab, StepsLab } from "./views/labs/KmeansLabs";
+import { CurseLab, NeighbourhoodLab, SpacesLab } from "./views/labs/ReduceLabs";
 
 /** Concept labs of the deep lessons: recorded results, no live pipeline. */
 const LABS: Record<string, () => React.JSX.Element> = {
   "goal-scores": ScoresLab, "goal-table": TableLab, "goal-silhouette": SilhouetteLab,
   "embed-neighbours": NeighboursLab, "embed-pairs": PairsLab, "embed-compare": CompareLab,
   "kmeans-steps": StepsLab, "kmeans-k": ChooseKLab, "kmeans-far": FarLab,
+  "reduce-curse": CurseLab, "reduce-spaces": SpacesLab, "reduce-neighbours": NeighbourhoodLab,
 };
 
 export function Stage({ step }: StageProps) {

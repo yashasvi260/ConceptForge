@@ -141,6 +141,18 @@ const WRONG: [step: string, part: string, code: string][] = [
   ["kmeans", "p3", edited("kmeans", "p3", "best = int(np.argmin(", "best = int(np.argmax(")],
   // Never updates the distances, so every draw uses the first centre's D².
   ["kmeans", "p3", edited("kmeans", "p3", "        d = options[best]\n", "")],
+  // Contrast against the mean distance instead of the nearest.
+  ["reduce", "p1", edited("reduce", "p1", "out.append((d.max() - d.min()) / d.min())", "out.append((d.max() - d.min()) / d.mean())")],
+  // Counts the point itself as its own nearest neighbour.
+  ["reduce", "p1", edited("reduce", "p1", "core = np.sort(D, axis=1)[:, k]", "core = np.sort(D, axis=1)[:, k - 1]")],
+  // Forgets to centre.
+  ["reduce", "p2", edited("reduce", "p2", "Xc = X - X.mean(axis=0)", "Xc = X")],
+  // Variance shares from S, not S².
+  ["reduce", "p2", edited("reduce", "p2", "ratio = S ** 2 / (S ** 2).sum()", "ratio = S / S.sum()")],
+  // Columns of Vt instead of rows.
+  ["reduce", "p2", edited("reduce", "p2", "Xc @ Vt[:k].T", "Xc @ Vt[:, :k]")],
+  // A point is its own neighbour.
+  ["reduce", "p3", edited("reduce", "p3", "    np.fill_diagonal(D, np.inf)\n", "")],
 ];
 
 describe("wrong answers fail", () => {
