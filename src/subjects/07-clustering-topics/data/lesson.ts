@@ -53,10 +53,28 @@ export const M07 = raw as unknown as {
     majority: Record<string, { intent: string; share: number; size: number }>;
     representations: Record<"raw" | "stopwords" | "keybert" | "mmr", { words: Record<string, string[]>; npmi: number; diversity: number }>;
     ctfidf_top: Record<string, [string, number][]>;
+    representative_docs: Record<string, string[]>;
   };
   stop_words: string[];
   mmr_inputs: Record<string, { words: string[]; topic_sim: number[]; word_sim: number[][] }>;
+  names: {
+    model: string;
+    ollama: string;
+    byTopic: Record<string, Record<NameVariant, string>>;
+    templates: { intro: string; keywords: string; docs: string; ask: string; variants: Record<NameVariant, ("intro" | "keywords" | "docs" | "ask")[]> };
+    prompts: Record<string, string>;
+  };
+  flan_names: { model: string; prompt: string; names: Record<string, string> };
+  name_sims: {
+    topics: number[];
+    intents: string[];
+    labels: string[];
+    texts: Record<NameSource, string[]>;
+    judges: Record<"minilm" | "bge_small", { model: string; sims: Record<NameSource, number[][]> }>;
+  };
 };
+export type NameVariant = "keywords" | "docs" | "both";
+export type NameSource = "gemma_keywords" | "gemma_docs" | "gemma_both" | "flan" | "ctfidf5" | "keybert5";
 
 export const IDS = M07.labels.map((l) => l.id);
 export const Y = M07.y;

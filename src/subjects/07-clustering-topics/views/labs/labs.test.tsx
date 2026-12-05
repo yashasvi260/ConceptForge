@@ -1,18 +1,27 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
+import { OllamaProvider } from "../../../../llm/OllamaContext";
 import { Stage } from "../../Stage";
 import { agreementByQuery, pairSims, tfidfVectors } from "../../data/embed";
 import { runKmeans } from "../../data/kmeans";
 import { nearest, spreadFor } from "../../data/reduce";
 import { edges, knnGraph } from "../../data/umapGraph";
 import { cutRun, defaultTree, hdbscanRun } from "../../data/hdbscanLab";
-import { ctfidfFor, mmrPicks, topicWords } from "../../data/topicWords";
+import { ctfidfFor, docSimilarities, mmrPicks, nameRanks, topicWords } from "../../data/topicWords";
+import { topicNamePrompt } from "../../deep/names";
+import type { NameVariant } from "../../data/lesson";
+import namesFile from "../../data/recordings/topic-names.json";
 import { IDS, KMEANS, M07, ari, contingency } from "../../data/lesson";
 import { content } from "../../deep";
 import { steps } from "../../steps";
 
-const open = (view: string) => render(<Stage step={{ ...steps[0]!, view }} stepIndex={0} />);
+const open = (view: string) =>
+  render(
+    <OllamaProvider>
+      <Stage step={{ ...steps[0]!, view }} stepIndex={0} />
+    </OllamaProvider>,
+  );
 const status = () => screen.getByRole("status");
 
 describe("Module 07 arithmetic agrees with the Python analysis", () => {
@@ -287,5 +296,41 @@ describe("lesson 7 labs", () => {
   it("the representations lab shows KeyBERTInspired's off-topic words for topic 4", () => {
     open("words-reps");
     expect(status().textContent).toBe("Topic 4 is 97% exchange_rate. KeyBERTInspired: problem, rate, solution, transfer, pulled; c-TF-IDF: exchange, rates, rate, determined, foreign.");
+  });
+});
+
+describe("lesson 8 agrees with the recordings", () => {
+  it("the TypeScript prompt builder rebuilds all 54 prompts sent to gemma4:12b", () => {
+    expect(namesFile.items).toHaveLength(54);
+    for (const it of namesFile.items) {
+      const [, v, t] = it.key.split(":") as [string, NameVariant, string];
+      expect(topicNamePrompt(v, M07.topics.representations.stopwords.words[t]!, M07.topics.representative_docs[t]!), it.key).toBe(it.prompt);
+    }
+  });
+  it("BERTopic's representative documents are among each topic's most similar (ties may swap)", () => {
+    for (const [t, docs] of Object.entries(M07.topics.representative_docs)) {
+      const rows = docSimilarities(Number(t));
+      const cut = rows[docs.length - 1]!.sim;
+      for (const d of docs) expect(rows.find((r) => r.text === d)!.sim, `topic ${t}: ${d}`).toBeGreaterThanOrEqual(cut - 1e-9);
+    }
+  });
+  it("the judge counts match the worked table", () => {
+    const hits = (s: keyof typeof M07.name_sims.judges.minilm.sims) => nameRanks(M07.name_sims.judges.minilm.sims[s]).filter((r) => r.rank === 1).length;
+    expect([hits("ctfidf5"), hits("gemma_both"), hits("flan"), hits("keybert5")]).toEqual([16, 15, 9, 8]);
+  });
+});
+
+describe("lesson 8 labs", () => {
+  it("the prompt lab opens on change_pin, keywords only", () => {
+    open("names-prompt");
+    expect(screen.getAllByRole("status").at(-1)!.textContent).toBe("Topic 9 (change_pin), keywords only: gemma4:12b named it “PIN and Vacation Inquiries”.");
+  });
+  it("the documents lab opens on topic 6 and reports the tie", () => {
+    open("names-docs");
+    expect(status().textContent).toBe("Topic 6 (age_limit): 30 documents; the third most similar scores 0.5710, and 4 documents tie there, so which of them BERTopic keeps is arbitrary.");
+  });
+  it("the judge lab opens on gemma's names from both prompts", () => {
+    open("names-judge");
+    expect(status().textContent).toMatch(/^gemma4:12b, keywords and documents, judged by all-MiniLM-L6-v2: 15 of 18 closest to their own intent, mean rank 1\.28\. Misses: mobile_wallet → .*age_limit → close_account; wrong_rate → exchange_rate\.$/);
   });
 });

@@ -193,6 +193,18 @@ const WRONG: [step: string, part: string, code: string][] = [
   ["topic-words", "p3", edited("topic-words", "p3", "-1.0 if pab == 0", "0.0 if pab == 0")],
   // Diversity over all 10 words, not the top k.
   ["topic-words", "p3", edited("topic-words", "p3", "for w in ws[:k]]", "for w in ws]")],
+  // Keywords joined by spaces, not ", ".
+  ["llm-names", "p1", edited("llm-names", "p1", '", ".join(keywords)', '" ".join(keywords)')],
+  // Parts joined by one newline.
+  ["llm-names", "p1", edited("llm-names", "p1", 'return "\\n\\n".join(', 'return "\\n".join(')],
+  // Raw counts without the idf.
+  ["llm-names", "p2", edited("llm-names", "p2", "V, W = X * idf, C * idf", "V, W = X, C")],
+  // Every document compared with topic 0.
+  ["llm-names", "p2", edited("llm-names", "p2", "W = W[[classes.index(t) for t in topics]]", "W = W[[0 for t in topics]]")],
+  // Least similar first.
+  ["llm-names", "p2", edited("llm-names", "p2", "key=lambda i: -sim[i]", "key=lambda i: sim[i]")],
+  // Counts ties as beating the own intent.
+  ["llm-names", "p3", edited("llm-names", "p3", "(S > own[:, None])", "(S >= own[:, None])")],
 ];
 
 describe("wrong answers fail", () => {

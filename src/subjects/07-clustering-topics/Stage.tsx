@@ -10,6 +10,7 @@ import { CurseLab, NeighbourhoodLab, SpacesLab } from "./views/labs/ReduceLabs";
 import { GraphLab, MapLab, SettingsLab } from "./views/labs/UmapLabs";
 import { CutLab, NoiseLab, SizeLab } from "./views/labs/HdbscanLabs";
 import { CtfidfLab, MmrLab, RepsLab } from "./views/labs/WordsLabs";
+import { DocsLab, JudgeLab, PromptLab } from "./views/labs/NamesLabs";
 
 /** Concept labs of the deep lessons: recorded results, no live pipeline. */
 const LABS: Record<string, () => React.JSX.Element> = {
@@ -20,6 +21,7 @@ const LABS: Record<string, () => React.JSX.Element> = {
   "umap-graph": GraphLab, "umap-map": MapLab, "umap-settings": SettingsLab,
   "hdbscan-cut": CutLab, "hdbscan-size": SizeLab, "hdbscan-noise": NoiseLab,
   "words-ctfidf": CtfidfLab, "words-mmr": MmrLab, "words-reps": RepsLab,
+  "names-prompt": PromptLab, "names-docs": DocsLab, "names-judge": JudgeLab,
 };
 
 export function Stage({ step }: StageProps) {

@@ -103,15 +103,17 @@ export const steps: LessonStep[] = [
   },
   {
     id: "llm-names",
+    deep: true,
     title: "Naming topics with an LLM",
-    summary: "Give a generative model each cluster's keywords and comments and ask for a short name. The names here were recorded from gemma4:12b.",
+    summary: "BERTopic names each topic with one LLM call built from its keywords and its most typical documents. What the prompt contains and how big the model is decide the name; keep the keywords beside it.",
     body: [
-      "Keyword lists are useful but clumsy. BERTopic can pass each cluster's keywords and example documents to an LLM and ask for a readable label.",
-      "The names on the right were recorded once from gemma4:12b for the default clustering. Change the settings or add a comment and the clusters change, so there's no recording: connect your own Ollama to name them live.",
+      "From keywords alone gemma4:12b calls change_pin \"PIN and Vacation Inquiries\"; with the documents too it says \"Change Card PIN\". Flan-T5-base answers \"customer messages\" or similar for 9 of 18 topics.",
+      "An embedding judge puts the c-TF-IDF words closer to the intent names (16 of 18) than gemma's names (15): it catches bad names but can't rank good ones.",
     ],
-    tryIt: "Add a comment, see the names disappear, and think about why.",
-    keyTakeaway: "Clustering finds the groups; an LLM can turn keywords into human-readable topic names.",
-    view: "names",
+    tryIt: "Switch one topic between the three prompts, then read the judge's misses.",
+    keyTakeaway: "Give the LLM keywords and varied documents, keep the keywords beside its name, and check names against the documents.",
+    callout: "[KEYWORDS] + [DOCUMENTS] → one call per topic",
+    view: "names-prompt",
   },
   {
     id: "recap",

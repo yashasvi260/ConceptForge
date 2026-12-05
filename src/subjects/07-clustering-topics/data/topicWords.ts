@@ -58,3 +58,28 @@ export function mmrPicks(topic: number, diversity: number, topN = 10): Pick[] {
   }
   return picks;
 }
+
+/** Each document of a topic with its cosine similarity to the topic, both weighted by c-TF-IDF's idf (how BERTopic
+ *  picks representative documents), most similar first. */
+export function docSimilarities(topic: number): { i: number; text: string; sim: number }[] {
+  const { classes, vocab, C, idf } = ctfidfFor(true);
+  const col = new Map(vocab.map((w, j) => [w, j]));
+  const w = C[classes.indexOf(topic)]!.map((c, j) => c * idf[j]!);
+  const wn = Math.hypot(...w);
+  return M07.topics.assign
+    .map((t, i) => ({ t, i }))
+    .filter((d) => d.t === topic)
+    .map(({ i }) => {
+      const v = new Array<number>(vocab.length).fill(0);
+      for (const tok of wordTokens(M07.texts[i]!, true)) v[col.get(tok)!]! += idf[col.get(tok)!]!;
+      const n = Math.hypot(...v);
+      return { i, text: M07.texts[i]!, sim: n > 0 ? v.reduce((s, x, j) => s + x * w[j]!, 0) / (n * wn) : 0 };
+    })
+    .sort((a, b) => b.sim - a.sim || a.i - b.i);
+}
+
+/** S[t][u] = similarity of topic t's description to intent u: where each topic's own intent ranks (1 = closest),
+ *  and which intent is closest. */
+export function nameRanks(S: number[][]): { rank: number; closest: number }[] {
+  return S.map((row, t) => ({ rank: row.filter((x) => x > row[t]!).length + 1, closest: row.indexOf(Math.max(...row)) }));
+}
