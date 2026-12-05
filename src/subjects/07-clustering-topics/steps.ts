@@ -10,7 +10,7 @@ export const steps: LessonStep[] = [
     summary: "With no labels there's no right answer to check against. Learn to score a grouping, and why purity alone misleads.",
     body: [
       "Clustering groups texts that mean similar things; topic modelling describes each group. Our corpus is 540 real BANKING77 queries from 18 intents. The pipeline never sees the labels: we use them only to **score** each grouping.",
-      "Purity rises with every extra cluster, so 540 one-query clusters score a perfect 1. The **adjusted Rand index** and **AMI** correct for chance: BERTopic's defaults reach ARI 0.91, k-means with k = 180 only 0.23.",
+      "Purity rises with every extra cluster, so 540 one-query clusters score a perfect 1. The **adjusted Rand index** and **AMI** correct for chance: BERTopic's defaults reach ARI 0.91 with UMAP seed 42 (a lucky seed: 0.863 averaged over seeds 0–4), k-means with k = 180 only 0.23.",
     ],
     tryIt: "Drag k-means from 18 to 180 clusters and watch purity climb while ARI falls.",
     keyTakeaway: "Score clusterings with ARI or AMI (or the silhouette without labels), never purity alone, and read the clusters.",
@@ -52,7 +52,7 @@ export const steps: LessonStep[] = [
     summary: "Our 384-D embeddings behave like 10-D random points: neighbours mean something, but density is flat. PCA keeps variance and can't fix that; UMAP packs neighbourhoods tight so HDBSCAN can find them.",
     body: [
       "On the raw vectors a query's 10th neighbour is still 61% as far as a typical query, so HDBSCAN calls 25.7% of queries noise (ARI 0.304). PCA to 20 dimensions only lifts it to 0.598.",
-      "UMAP to 5 dimensions puts the 10th neighbour at 1.5% of the median distance: HDBSCAN then finds 18 clusters with 0.9% noise (ARI 0.910). k-means did well without any reduction (0.877).",
+      "UMAP to 5 dimensions puts the 10th neighbour at 1.5% of the median distance: HDBSCAN then finds 18 clusters with 0.9% noise (ARI 0.910 with seed 42; 0.863 averaged over seeds 0–4). k-means did well without any reduction (0.877).",
     ],
     tryIt: "Compare our queries with uniform random points in 10 and 384 dimensions, then step through the PCA and UMAP spaces.",
     keyTakeaway: "Reduce with UMAP before density clustering; keep the original embeddings for search and similarity.",

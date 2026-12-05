@@ -24,7 +24,7 @@ export const clusterGoal: DeepLesson = {
       ],
       source: "worked/cluster-goal.py",
     },
-    { kind: "text", text: "Purity is perfect for 540 one-query clusters, which is useless. ARI gives that grouping 0. Now look inside the best run: it found 18 topics, but not quite the 18 intents." },
+    { kind: "text", text: "Purity is perfect for 540 one-query clusters, which is useless. ARI gives that grouping 0. One caution about the BERTopic row: it is a single run with UMAP's random seed fixed at 42, and that seed turned out lucky. Seeds 0–4 give ARI 0.834–0.879 (mean 0.863); lesson 5 measures this spread, and lesson 9 compares every setting over all five. Now look inside the best run: it found 18 topics, but not quite the 18 intents." },
     {
       kind: "table",
       caption: "Where two confusable pairs went (BERTopic defaults)",
