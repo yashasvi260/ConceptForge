@@ -222,10 +222,10 @@ from bertopic import BERTopic
 from bertopic.representation import KeyBERTInspired, MaximalMarginalRelevance
 from bertopic.vectorizers import ClassTfidfTransformer
 
-def make(seed=42, mcs=10, method="eom", **kw):
-    """BERTopic with its own default UMAP and HDBSCAN settings, plus a fixed seed."""
-    return BERTopic(embedding_model=ST, umap_model=umap.UMAP(n_neighbors=15, n_components=5, min_dist=0.0, metric="cosine", random_state=seed),
-                    hdbscan_model=hdbscan.HDBSCAN(min_cluster_size=mcs, cluster_selection_method=method, prediction_data=True), **kw)
+def make(seed=42, mcs=10, method="eom", umap_model=None, hdbscan_model=None, **kw):
+    """BERTopic with its own default UMAP and HDBSCAN settings, plus a fixed seed; either block can be swapped."""
+    return BERTopic(embedding_model=ST, umap_model=umap_model or umap.UMAP(n_neighbors=15, n_components=5, min_dist=0.0, metric="cosine", random_state=seed),
+                    hdbscan_model=hdbscan_model or hdbscan.HDBSCAN(min_cluster_size=mcs, cluster_selection_method=method, prediction_data=True), **kw)
 
 def majority(topics):
     """Each topic's majority intent (by id), so names and keywords can be set beside the real intent."""
@@ -308,6 +308,8 @@ for name, kw in {"default": {}, "leaf5": {"mcs": 5, "method": "leaf"}}.items():
         try:
             new = m.reduce_outliers(docs, tp, strategy=strat, **({"embeddings": E["minilm"]} if strat == "embeddings" else {}))
             red[strat] = score(np.array(new))
+            if name == "default":  # the reassigned labels themselves, for the lesson 9 exercise
+                red[strat]["labels"] = [int(t) for t in new]
         except Exception as e:  # noqa: BLE001
             red[strat] = {"error": str(e)[:200]}
     R["outliers"][name] = {"before": score(np.array(tp)), "after": red}
@@ -324,6 +326,30 @@ R["seeds"] = []
 for s in SEEDS:
     m = make(seed=s, vectorizer_model=CountVectorizer(stop_words="english")); tp, _ = m.fit_transform(docs, E["minilm"])
     R["seeds"].append({"seed": s, **score(np.array(tp)), **quality(topic_words(m))})
+
+# swap one block at a time, over the same five seeds (lesson 9): embedder, reduction, clustering
+from bertopic.dimensionality import BaseDimensionalityReduction
+def fresh_score(m, enew):
+    nt, _ = m.transform(fresh, enew); mj = majority(list(m.topics_)); nt = np.array(nt)
+    return {"fresh_match": r4(np.mean([mj.get(int(t), {}).get("intent") == ids[yy] for t, yy in zip(nt, y_new)])), "fresh_noise": r4(np.mean(nt == -1))}
+SWAPS = {
+    "default": lambda s: ("minilm", {}),
+    "bge_small": lambda s: ("bge_small", {}),
+    "mpnet": lambda s: ("mpnet", {}),
+    "kmeans18": lambda s: ("minilm", {"hdbscan_model": KMeans(n_clusters=18, random_state=s)}),
+    "pca5": lambda s: ("minilm", {"umap_model": PCA(n_components=5, random_state=s)}),
+    "no_reduction": lambda s: ("minilm", {"umap_model": BaseDimensionalityReduction()}),
+}
+R["pipeline_swaps"] = {}
+for name, cfg in SWAPS.items():
+    rows = []
+    for s in SEEDS:
+        emb, kw = cfg(s)
+        m = make(seed=s, vectorizer_model=CountVectorizer(stop_words="english"), **kw)
+        tp, _ = m.fit_transform(docs, E[emb])
+        rows.append({"seed": s, **score(np.array(tp)), **quality(topic_words(m)), **fresh_score(m, Enew[emb])})
+    R["pipeline_swaps"][name] = {"rows": rows, "summary": mean_sd(rows, ("ari", "ami", "purity", "noise", "clusters", "npmi", "fresh_match", "fresh_noise"))}
+    log("swap", name, R["pipeline_swaps"][name]["summary"]["ari"])
 log("bertopic done")
 
 # ---------------------------------------------------------------- Flan-T5 names (lesson 8): a small model, for contrast with gemma4

@@ -117,14 +117,16 @@ export const steps: LessonStep[] = [
   },
   {
     id: "recap",
-    title: "Up next: the prompt itself",
-    summary: "You've used LLMs with one-line prompts. Module 08 shows how much the prompt's wording and structure change the answer.",
+    deep: true,
+    title: "The whole pipeline: swaps, seeds, outliers, new documents",
+    summary: "BERTopic is a row of replaceable blocks. Compared over five seeds, the embedder matters most (bge-small: ARI 0.931 on every seed against 0.863) and UMAP is indispensable; reassign outliers sparingly and place new documents with transform().",
     body: [
-      "You can now discover topics in unlabelled text: embed, reduce, cluster, describe, name.",
-      "Twice now (classification and topic naming) a short prompt did the LLM's part. **Module 08** opens up prompt engineering: roles, examples, step-by-step reasoning and structured outputs, measured on real model runs.",
+      "Without UMAP, or with PCA instead, HDBSCAN scores about 0.3 and calls a quarter of the queries noise. k-means with the true k = 18 reaches 0.897 but overlaps the defaults.",
+      "Next, **Module 08** opens up the prompt itself: twice in this course a short prompt did the LLM's part, and the wording changes the answer.",
     ],
-    tryIt: "Take the practice check, then continue to Module 08.",
-    keyTakeaway: "Embed → UMAP → HDBSCAN → c-TF-IDF (→ LLM names) is the BERTopic pipeline.",
-    view: "recap",
+    tryIt: "Compare the six pipelines over five seeds, then send held-back queries into the fitted topics.",
+    keyTakeaway: "Embed → UMAP → HDBSCAN → c-TF-IDF (→ LLM names): choose each block by its results over several seeds.",
+    callout: "better(a, b) ⇔ min(a) > max(b)",
+    view: "recap-swaps",
   },
 ];

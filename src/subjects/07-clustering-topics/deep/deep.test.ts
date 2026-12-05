@@ -205,6 +205,18 @@ const WRONG: [step: string, part: string, code: string][] = [
   ["llm-names", "p2", edited("llm-names", "p2", "key=lambda i: -sim[i]", "key=lambda i: sim[i]")],
   // Counts ties as beating the own intent.
   ["llm-names", "p3", edited("llm-names", "p3", "(S > own[:, None])", "(S >= own[:, None])")],
+  // Topic vectors include the noise documents as a topic.
+  ["recap", "p1", edited("recap", "p1", "classes = sorted(set(topics.tolist()) - {-1})\n    return classes, np.array(", "classes = sorted(set(topics.tolist()))\n    return classes, np.array(")],
+  // Dot product instead of cosine.
+  ["recap", "p1", edited("recap", "p1", "sim = T @ V[i] / (np.linalg.norm(T, axis=1) * np.linalg.norm(V[i]))", "sim = T @ V[i]")],
+  // Noise counted as a match.
+  ["recap", "p2", edited("recap", "p2", "major.get(t) == yy", "major.get(t, yy) == yy")],
+  // Least similar topic.
+  ["recap", "p2", edited("recap", "p2", "S.argmax(axis=1)", "S.argmin(axis=1)")],
+  // Sample standard deviation.
+  ["recap", "p3", edited("recap", "p3", "float(v.std())", "float(v.std(ddof=1))")],
+  // Compares means instead of every run.
+  ["recap", "p3", edited("recap", "p3", "    if min(a) > max(b):", "    if sum(a) / len(a) > sum(b) / len(b):")],
 ];
 
 describe("wrong answers fail", () => {

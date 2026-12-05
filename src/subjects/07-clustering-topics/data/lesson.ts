@@ -28,7 +28,7 @@ export const M07 = raw as unknown as {
   };
   kmeans_sweep: KmeansRow[];
   kmeans18: { assign: number[]; dist: number[]; fresh_assign: number[]; score: Score };
-  fresh: { texts: string[]; y: number[]; majority_match: number };
+  fresh: { texts: string[]; y: number[]; majority_match: number; assigned: number[]; outlier_share: number; majority_match_assigned: number };
   umap5: number[][];
   concentration: { minilm_384: number };
   before_clustering: Record<string, Record<"hdbscan10" | "kmeans18", Score>>;
@@ -64,6 +64,9 @@ export const M07 = raw as unknown as {
     templates: { intro: string; keywords: string; docs: string; ask: string; variants: Record<NameVariant, ("intro" | "keywords" | "docs" | "ask")[]> };
     prompts: Record<string, string>;
   };
+  pipeline_swaps: Record<SwapName, { rows: SwapRow[]; summary: Record<"ari" | "ami" | "purity" | "noise" | "clusters" | "npmi" | "fresh_match" | "fresh_noise", Spread> }>;
+  outliers: Record<"default" | "leaf5", { before: Score; after: Record<OutlierStrategy, Score & { labels?: number[] }> }>;
+  seeds: (Score & { seed: number; npmi: number; diversity: number })[];
   flan_names: { model: string; prompt: string; names: Record<string, string> };
   name_sims: {
     topics: number[];
@@ -73,6 +76,9 @@ export const M07 = raw as unknown as {
     judges: Record<"minilm" | "bge_small", { model: string; sims: Record<NameSource, number[][]> }>;
   };
 };
+export type SwapRow = Score & { seed: number; npmi: number; diversity: number; fresh_match: number; fresh_noise: number };
+export type SwapName = "default" | "bge_small" | "mpnet" | "kmeans18" | "pca5" | "no_reduction";
+export type OutlierStrategy = "c-tf-idf" | "embeddings" | "distributions";
 export type NameVariant = "keywords" | "docs" | "both";
 export type NameSource = "gemma_keywords" | "gemma_docs" | "gemma_both" | "flan" | "ctfidf5" | "keybert5";
 

@@ -10,6 +10,7 @@ import { edges, knnGraph } from "../../data/umapGraph";
 import { cutRun, defaultTree, hdbscanRun } from "../../data/hdbscanLab";
 import { ctfidfFor, docSimilarities, mmrPicks, nameRanks, topicWords } from "../../data/topicWords";
 import { topicNamePrompt } from "../../deep/names";
+import { freshByCentroid, majorityMatch, reassignOutliers, spread, verdict } from "../../data/recap";
 import type { NameVariant } from "../../data/lesson";
 import namesFile from "../../data/recordings/topic-names.json";
 import { IDS, KMEANS, M07, ari, contingency } from "../../data/lesson";
@@ -332,5 +333,39 @@ describe("lesson 8 labs", () => {
   it("the judge lab opens on gemma's names from both prompts", () => {
     open("names-judge");
     expect(status().textContent).toMatch(/^gemma4:12b, keywords and documents, judged by all-MiniLM-L6-v2: 15 of 18 closest to their own intent, mean rank 1\.28\. Misses: mobile_wallet → .*age_limit → close_account; wrong_rate → exchange_rate\.$/);
+  });
+});
+
+describe("lesson 9 agrees with the recordings", () => {
+  it("the embeddings strategy reassigns every noise query as BERTopic's reduce_outliers did", () => {
+    expect(reassignOutliers(M07.topics.assign)).toEqual(M07.outliers.default.after.embeddings.labels);
+  });
+  it("held-back queries: transform() 92.2%, nearest topic embedding 93.9%, agreeing on 174 of 180", () => {
+    expect(majorityMatch(M07.fresh.assigned)).toBeCloseTo(M07.fresh.majority_match, 4);
+    const near = freshByCentroid();
+    expect(majorityMatch(near)).toBeCloseTo(0.9389, 4);
+    expect(near.filter((t, i) => t === M07.fresh.assigned[i]).length).toBe(174);
+  });
+  it("seed spreads and verdicts match the recorded summaries and the worked table", () => {
+    const S = M07.pipeline_swaps;
+    for (const s of Object.values(S)) expect(spread(s.rows.map((r) => r.ari)).mean).toBeCloseTo(s.summary.ari.mean, 4);
+    const base = S.default.rows.map((r) => r.ari);
+    const v = (k: keyof typeof S) => verdict(S[k].rows.map((r) => r.ari), base);
+    expect([v("bge_small"), v("mpnet"), v("pca5"), v("no_reduction"), v("kmeans18")]).toEqual(["better", "overlap", "worse", "worse", "overlap"]);
+  });
+});
+
+describe("lesson 9 labs", () => {
+  it("the swaps lab opens on bge-small", () => {
+    open("recap-swaps");
+    expect(status().textContent).toBe("embedder: bge-small-en-v1.5: ARI 0.931 on average (0.929–0.933), 18.0 topics, 0.1% noise; against the defaults (0.863): better.");
+  });
+  it("the outliers lab lists the default run's noise", () => {
+    open("recap-outliers");
+    expect(status().textContent).toMatch(/^Default run: ARI 0\.910 before, 0\.9\d\d \(c-tf-idf\), 0\.916 \(embeddings\), 0\.916 \(distributions\) after\. In the default run all three strategies put \d of the 5 noise queries in a topic of their own intent\.$/);
+  });
+  it("the held-back lab compares both routes", () => {
+    open("recap-fresh");
+    expect(status().textContent).toMatch(/^Query #0 \(\w+\): transform\(\) → .*Over all 180: 92\.2% and 93\.9% land in a topic of their own intent\.$/);
   });
 });
