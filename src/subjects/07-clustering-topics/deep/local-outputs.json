@@ -94,5 +94,21 @@
       "hdbscan": "0.8.44",
       "bertopic": "0.17.4"
     }
+  },
+  "topic-words": {
+    "code": "# Topic words on all 3,080 BANKING77 test queries (77 intents of 40): one BERTopic clustering, four ways of\n# describing its topics. update_topics re-describes the same topics without clustering again.\nimport csv, io, re, urllib.request\nimport numpy as np\nfrom bertopic import BERTopic\nfrom bertopic.representation import KeyBERTInspired, MaximalMarginalRelevance\nfrom hdbscan import HDBSCAN\nfrom sentence_transformers import SentenceTransformer\nfrom sklearn.feature_extraction.text import CountVectorizer\nfrom umap import UMAP\n\nURL = \"https://raw.githubusercontent.com/PolyAI-LDN/task-specific-datasets/master/banking_data/test.csv\"\nrows = list(csv.DictReader(io.StringIO(urllib.request.urlopen(URL).read().decode())))\ndocs, intents = [r[\"text\"] for r in rows], [r[\"category\"] for r in rows]\nst = SentenceTransformer(\"sentence-transformers/all-MiniLM-L6-v2\", device=\"cpu\")\nmodel = BERTopic(embedding_model=st, umap_model=UMAP(n_neighbors=15, n_components=5, min_dist=0.0, metric=\"cosine\", random_state=42, compatibility_layout=True),\n                 hdbscan_model=HDBSCAN(min_cluster_size=20, prediction_data=True))\ntopics, _ = model.fit_transform(docs, st.encode(docs, normalize_embeddings=True))\ntoks = [set(re.findall(r\"\\b\\w\\w+\\b\", d.lower())) for d in docs]\n\ndef npmi(a, b):\n    pa, pb = np.mean([a in t for t in toks]), np.mean([b in t for t in toks]); pab = np.mean([a in t and b in t for t in toks])\n    return -1.0 if pab == 0 else 1.0 if pab == 1 else np.log(pab / (pa * pb)) / -np.log(pab)\n\nprint(f\"{len(set(topics)) - 1} topics, {np.mean(np.array(topics) == -1):.1%} noise\")\nfor name, kw in {\"stop words kept\": {\"vectorizer_model\": CountVectorizer()},\n                 \"stop words removed\": {\"vectorizer_model\": CountVectorizer(stop_words=\"english\")},\n                 \"KeyBERTInspired\": {\"vectorizer_model\": CountVectorizer(stop_words=\"english\"), \"representation_model\": KeyBERTInspired()},\n                 \"MMR 0.3\": {\"vectorizer_model\": CountVectorizer(stop_words=\"english\"), \"representation_model\": MaximalMarginalRelevance(diversity=0.3)}}.items():\n    model.update_topics(docs, **kw)\n    top = {t: [w for w, _ in model.get_topic(t)[:5]] for t in set(topics) - {-1}}\n    coh = np.mean([np.mean([npmi(w[i], w[j]) for i in range(5) for j in range(i + 1, 5)]) for w in top.values()])\n    allw = [w for ws in top.values() for w in ws]\n    named = sum(any(p in w for p in max(set(i), key=i.count).split(\"_\")) for t, w in top.items()\n                for i in [[intents[d] for d in range(len(docs)) if topics[d] == t]])\n    print(f\"\\n{name}: NPMI {coh:.3f}  diversity {len(set(allw)) / len(allw):.3f}  intent word in top 5: {named} of {len(top)}\")\n    for t in range(3):\n        print(f\"  topic {t}: {', '.join(top[t])}\")\n",
+    "output": "56 topics, 8.1% noise\n\nstop words kept: NPMI 0.130  diversity 0.732  intent word in top 5: 49 of 56\n  topic 0: cash, withdrawal, atm, amount, withdraw\n  topic 1: transfer, transferred, money, not, but\n  topic 2: pin, change, unblock, blocked, too\n\nstop words removed: NPMI -0.068  diversity 0.757  intent word in top 5: 47 of 56\n  topic 0: cash, withdrawal, atm, withdraw, didn\n  topic 1: transfer, transferred, money, balance, recipient\n  topic 2: pin, change, unblock, blocked, set\n\nKeyBERTInspired: NPMI -0.301  diversity 0.561  intent word in top 5: 51 of 56\n  topic 0: withdrawal, withdrawing, withdraw, withdrawl, withdrawn\n  topic 1: transfer, transferred, transfers, transferring, transaction\n  topic 2: pin, pins, card, unlock, locked\n\nMMR 0.3: NPMI -0.292  diversity 0.793  intent word in top 5: 41 of 56\n  topic 0: cash, atm, withdraw, app, withdrew\n  topic 1: transfer, balance, recipient, failed, message\n  topic 2: pin, unblock, set, unlock, attempts",
+    "ranAt": "2026-12-04",
+    "image": "python:3.12-slim",
+    "packages": {
+      "torch": "2.15.0",
+      "transformers": "5.22.2",
+      "sentence-transformers": "6.2.0",
+      "sentencepiece": "0.2.3",
+      "scikit-learn": "1.7.2",
+      "umap-learn": "0.6.0",
+      "hdbscan": "0.8.44",
+      "bertopic": "0.17.4"
+    }
   }
 }

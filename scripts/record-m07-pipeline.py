@@ -252,18 +252,35 @@ def quality(words):
     allw = [w for ws in top.values() for w in ws]
     return {"npmi": r4(np.mean([npmi(w) for w in top.values()])), "diversity": r4(len(set(allw)) / len(allw))}
 
+class RecordingMMR(MaximalMarginalRelevance):
+    """BERTopic's own MMR, keeping each topic's candidate words and their similarities for the lesson 7 exercise."""
+    inputs = {}
+    def extract_topics(self, topic_model, documents, c_tf_idf, topics):
+        for t, tw in topics.items():
+            if t == -1:
+                continue
+            words = [w for w, _ in tw]
+            W = topic_model._extract_embeddings(words, method="word", verbose=False)
+            T = topic_model._extract_embeddings(" ".join(words), method="word", verbose=False).reshape(-1)
+            Wn = W / np.linalg.norm(W, axis=1, keepdims=True)
+            RecordingMMR.inputs[int(t)] = {"words": words, "topic_sim": np.round(Wn @ (T / np.linalg.norm(T)), 5).tolist(), "word_sim": np.round(Wn @ Wn.T, 5).tolist()}
+        return super().extract_topics(topic_model, documents, c_tf_idf, topics)
+
 reps = {}
 for name, kw in {
     "raw": {"vectorizer_model": CountVectorizer()},
     "stopwords": {"vectorizer_model": CountVectorizer(stop_words="english")},
     "keybert": {"vectorizer_model": CountVectorizer(stop_words="english"), "representation_model": KeyBERTInspired()},
-    "mmr": {"vectorizer_model": CountVectorizer(stop_words="english"), "representation_model": MaximalMarginalRelevance(diversity=0.3)},
+    "mmr": {"vectorizer_model": CountVectorizer(stop_words="english"), "representation_model": RecordingMMR(diversity=0.3)},
 }.items():
     m = make(**kw); topics, _ = m.fit_transform(docs, E["minilm"])
     w = topic_words(m); reps[name] = {"words": w, **quality(w)}
     if name == "stopwords":
         BASE, base_topics = m, list(topics)
 log("bertopic reps done")
+from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS
+R["mmr_inputs"] = RecordingMMR.inputs
+R["stop_words"] = sorted(ENGLISH_STOP_WORDS)
 
 R["topics"] = {
     "assign": base_topics, "score": score(np.array(base_topics)), "majority": majority(base_topics), "representations": reps,

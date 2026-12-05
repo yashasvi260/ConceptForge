@@ -9,6 +9,7 @@ import { ChooseKLab, FarLab, StepsLab } from "./views/labs/KmeansLabs";
 import { CurseLab, NeighbourhoodLab, SpacesLab } from "./views/labs/ReduceLabs";
 import { GraphLab, MapLab, SettingsLab } from "./views/labs/UmapLabs";
 import { CutLab, NoiseLab, SizeLab } from "./views/labs/HdbscanLabs";
+import { CtfidfLab, MmrLab, RepsLab } from "./views/labs/WordsLabs";
 
 /** Concept labs of the deep lessons: recorded results, no live pipeline. */
 const LABS: Record<string, () => React.JSX.Element> = {
@@ -18,6 +19,7 @@ const LABS: Record<string, () => React.JSX.Element> = {
   "reduce-curse": CurseLab, "reduce-spaces": SpacesLab, "reduce-neighbours": NeighbourhoodLab,
   "umap-graph": GraphLab, "umap-map": MapLab, "umap-settings": SettingsLab,
   "hdbscan-cut": CutLab, "hdbscan-size": SizeLab, "hdbscan-noise": NoiseLab,
+  "words-ctfidf": CtfidfLab, "words-mmr": MmrLab, "words-reps": RepsLab,
 };
 
 export function Stage({ step }: StageProps) {

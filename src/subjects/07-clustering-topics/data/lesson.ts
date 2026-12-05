@@ -47,7 +47,15 @@ export const M07 = raw as unknown as {
     pca_sweep: PcaRow[];
     spaces: Record<string, Geometry>;
   };
-  topics: { assign: number[]; score: Score; majority: Record<string, { intent: string; share: number; size: number }> };
+  topics: {
+    assign: number[];
+    score: Score;
+    majority: Record<string, { intent: string; share: number; size: number }>;
+    representations: Record<"raw" | "stopwords" | "keybert" | "mmr", { words: Record<string, string[]>; npmi: number; diversity: number }>;
+    ctfidf_top: Record<string, [string, number][]>;
+  };
+  stop_words: string[];
+  mmr_inputs: Record<string, { words: string[]; topic_sim: number[]; word_sim: number[][] }>;
 };
 
 export const IDS = M07.labels.map((l) => l.id);

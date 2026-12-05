@@ -7,6 +7,7 @@ import { runKmeans } from "../../data/kmeans";
 import { nearest, spreadFor } from "../../data/reduce";
 import { edges, knnGraph } from "../../data/umapGraph";
 import { cutRun, defaultTree, hdbscanRun } from "../../data/hdbscanLab";
+import { ctfidfFor, mmrPicks, topicWords } from "../../data/topicWords";
 import { IDS, KMEANS, M07, ari, contingency } from "../../data/lesson";
 import { content } from "../../deep";
 import { steps } from "../../steps";
@@ -246,5 +247,45 @@ describe("lesson 6 labs", () => {
   it("the noise lab lists the noise queries among the top GLOSH scores", () => {
     open("hdbscan-noise");
     expect(status().textContent).toMatch(/^5 of 540 queries are noise \(0\.9%\); all 5 are among the \d+ highest GLOSH scores\. k-means \(k = 18\) put them in \d+ different clusters\./);
+  });
+});
+
+describe("lesson 7 topic words agree with BERTopic", () => {
+  it("c-TF-IDF in TypeScript gives every topic's recorded top-10 weights", () => {
+    const { classes, vocab } = ctfidfFor(true);
+    expect(classes).toContain(-1);
+    expect(vocab).not.toContain("the");
+    let worst = 0;
+    for (const [t, top] of Object.entries(M07.topics.ctfidf_top)) {
+      const rows = topicWords(Number(t), true, 1000);
+      for (const [w, s] of top) worst = Math.max(worst, Math.abs(rows.find((r) => r.word === w)!.weight - s));
+    }
+    expect(worst).toBeLessThan(1e-4);
+  });
+  it("A is 116 and topic 0's anatomy matches the worked table", () => {
+    expect(ctfidfFor(true).A).toBe(116);
+    const top = topicWords(0, true, 3);
+    expect(top.map((r) => [r.word, r.count, r.total])).toEqual([["card", 42, 79], ["new", 14, 18], ["arrive", 6, 6]]);
+    expect(top[2]!.weight).toBeCloseTo(0.1095, 4);
+  });
+  it("MMR at diversity 0.3 picks BERTopic's recorded words for every topic", () => {
+    for (const [t, words] of Object.entries(M07.topics.representations.mmr.words)) {
+      expect(new Set(mmrPicks(Number(t), 0.3).map((p) => p.word)), `topic ${t}`).toEqual(new Set(words));
+    }
+  });
+});
+
+describe("lesson 7 labs", () => {
+  it("the c-TF-IDF lab opens on topic 0 with stop words removed", () => {
+    open("words-ctfidf");
+    expect(status().textContent).toBe("Topic 0 (card_arrival), stop words removed: card, new, arrive, long, received.");
+  });
+  it("the MMR lab opens on topic 4 at diversity 0.3", () => {
+    open("words-mmr");
+    expect(status().textContent).toMatch(/^Topic 4, diversity 0\.3: exchanges, rates, weekends, interbank, basis, .*Not in the diversity-0 list: /);
+  });
+  it("the representations lab shows KeyBERTInspired's off-topic words for topic 4", () => {
+    open("words-reps");
+    expect(status().textContent).toBe("Topic 4 is 97% exchange_rate. KeyBERTInspired: problem, rate, solution, transfer, pulled; c-TF-IDF: exchange, rates, rate, determined, foreign.");
   });
 });

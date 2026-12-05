@@ -177,6 +177,22 @@ const WRONG: [step: string, part: string, code: string][] = [
   ["hdbscan", "p3", edited("hdbscan", "p3", "keep = size[group] >= min_size", "keep = size[group] >= 1")],
   // Joins the LONG edges.
   ["hdbscan", "p3", edited("hdbscan", "p3", "        if w <= eps:", "        if w > eps:")],
+  // Raw counts instead of shares within the topic.
+  ["topic-words", "p1", edited("topic-words", "p1", "tf = C / C.sum(axis=1, keepdims=True)", "tf = C")],
+  // idf without the 1 +.
+  ["topic-words", "p1", edited("topic-words", "p1", "np.log(1 + A / C.sum(axis=0))", "np.log(A / C.sum(axis=0))")],
+  // Leaves the noise documents out of the counts.
+  ["topic-words", "p1", edited("topic-words", "p1", "    for d, t in zip(texts, topics):\n", "    for d, t in zip(texts, topics):\n        if t == -1:\n            continue\n")],
+  // Penalises the LEAST similar picked word.
+  ["topic-words", "p2", edited("topic-words", "p2", ".max(axis=1)", ".min(axis=1)")],
+  // Rewards similarity to picked words.
+  ["topic-words", "p2", edited("topic-words", "p2", "- diversity * word_sim", "+ diversity * word_sim")],
+  // PMI without normalising.
+  ["topic-words", "p3", edited("topic-words", "p3", "np.log(pab / (p(a) * p(b))) / -np.log(pab)", "np.log(pab / (p(a) * p(b)))")],
+  // Pairs that never co-occur score 0 instead of −1.
+  ["topic-words", "p3", edited("topic-words", "p3", "-1.0 if pab == 0", "0.0 if pab == 0")],
+  // Diversity over all 10 words, not the top k.
+  ["topic-words", "p3", edited("topic-words", "p3", "for w in ws[:k]]", "for w in ws]")],
 ];
 
 describe("wrong answers fail", () => {
