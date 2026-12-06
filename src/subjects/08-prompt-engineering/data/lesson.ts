@@ -1,0 +1,36 @@
+/** Typed access to Module 08's lesson data (scripts/make-m08-lesson-data.mjs). */
+import raw from "./lesson.json";
+
+export type Role = "system" | "user" | "assistant";
+export interface Message { role: Role; content: string }
+export interface TemplateCase {
+  id: string;
+  label: string;
+  messages: Message[];
+  options: { add_generation_prompt: boolean; enable_thinking?: boolean };
+  text: string;
+  tokens: string[];
+  content_tokens: number[];
+}
+export const MODELS = ["gemma4:12b", "qwen2.5-coder:1.5b"] as const;
+export type ModelName = (typeof MODELS)[number];
+export const KINDS = ["names", "descriptions", "letters", "fewshot"] as const;
+export type PromptKind = (typeof KINDS)[number];
+export const PARTS = ["instruction", "categories", "format", "examples", "message", "output indicator", "template"] as const;
+export type PartName = (typeof PARTS)[number];
+export type PartCounts = Partial<Record<PartName, number>>;
+export interface Anatomy { fixed: PartCounts; varies: PartName[]; message: number[]; total: number[]; rows_if_varying: PartCounts[] | null }
+export interface Run { out: string[]; pt: number[]; et: number[]; ms: number[] }
+
+export const M08 = raw as unknown as {
+  templates: { versions: Record<string, string>; models: Record<ModelName, { repo: string; vocab: number; template_chars: number; cases: TemplateCase[] }> };
+  anatomy: Record<ModelName, Record<PromptKind, Anatomy>>;
+  samples: Record<ModelName, Record<PromptKind, { query: number; text: string; content_start: number; offsets: [number, number][]; tokens: string[] }>>;
+  m06: {
+    ollama: string;
+    prompts: Record<PromptKind, string>;
+    labels: string[];
+    test: { texts: string[]; y: number[] };
+    runs: Record<ModelName, Record<PromptKind, Run>>;
+  };
+};

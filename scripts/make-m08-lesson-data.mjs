@@ -1,0 +1,39 @@
+#!/usr/bin/env node
+// Derives Module 08's lesson file (labs, worked examples and exercises) from the recordings. Selects and rearranges
+// only: no number is edited.
+//   node scripts/record-m08-templates.mjs     (chat templates and tokens, Hugging Face tokenizers in Docker)
+//   node scripts/make-m08-gsm8k-data.mjs      (the GSM8K sample)
+//   node scripts/make-m08-lesson-data.mjs
+// Module 06's recorded Ollama runs (scripts/record-m06-llm.mjs) supply the classification prompts and their results.
+import { readFileSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+const DATA = resolve(import.meta.dirname, "../src/subjects/08-prompt-engineering/data");
+const M06 = resolve(import.meta.dirname, "../src/subjects/06-text-classification/data");
+const read = (dir, f) => JSON.parse(readFileSync(resolve(dir, f), "utf8"));
+const T = read(DATA, "templates.json"), L = read(M06, "llm.json"), B = read(M06, "banking.json");
+const ids = B.labels.map((l) => l.id);
+const test = B.queries.filter((q) => q.split === "test");
+
+const anatomy = {}, samples = {};
+for (const [model, kinds] of Object.entries(T.anatomy)) {
+  const { _sample, ...rest } = kinds;
+  anatomy[model] = rest;
+  samples[model] = _sample;
+}
+const runs = {};
+for (const [model, m] of Object.entries(L.models)) {
+  runs[model] = {};
+  for (const kind of Object.keys(L.prompts)) {
+    const r = m.runs[`${kind}/test`];
+    runs[model][kind] = { out: r.map((x) => x.out), pt: r.map((x) => x.pt), et: r.map((x) => x.et), ms: r.map((x) => x.ms) };
+  }
+}
+const out = {
+  templates: { versions: T.versions, models: T.models },
+  anatomy, samples,
+  // Module 06's classification prompts, sent to Ollama as one user message each, and what came back
+  m06: { ollama: L.ollama, prompts: L.prompts, labels: ids, test: { texts: test.map((q) => q.text), y: test.map((q) => ids.indexOf(q.label)) }, runs },
+};
+writeFileSync(resolve(DATA, "lesson.json"), JSON.stringify(out));
+console.log(`wrote lesson.json: ${Object.keys(T.models).length} templates, ${test.length} test queries, ${(JSON.stringify(out).length / 1024).toFixed(0)} KiB`);

@@ -26,6 +26,12 @@ const MODULES = {
     packages: { ...BASE, "scikit-learn": "1.7.2", "umap-learn": "0.6.0", hdbscan: "0.8.44", bertopic: "0.17.4" },
     ids: ["cluster-scores", "embed-compare", "kmeans-k", "reduce-spaces", "umap-sweep", "hdbscan-size", "topic-words", "recap-swap"],
   },
+  "08": {
+    dir: "src/subjects/08-prompt-engineering/deep",
+    // tokenizers only: no torch needed
+    packages: { transformers: BASE.transformers, jinja2: "3.1.6" },
+    ids: ["chat-templates"],
+  },
   "02": {
     dir: "src/subjects/02-tokens-embeddings/deep",
     packages: { ...BASE, tokenizers: "0.23.3", tiktoken: "0.14.0" },
@@ -54,7 +60,7 @@ const pins = Object.entries(PACKAGES).map(([p, v]) => `${p}==${v}`).join(" ");
 const script = [
   "set -e",
   // CPU wheels keep the download small; outputs are the same on any CPU.
-  `pip install -q --root-user-action=ignore --index-url https://download.pytorch.org/whl/cpu torch==${PACKAGES.torch} >/dev/null`,
+  ...(PACKAGES.torch ? [`pip install -q --root-user-action=ignore --index-url https://download.pytorch.org/whl/cpu torch==${PACKAGES.torch} >/dev/null`] : []),
   `pip install -q --root-user-action=ignore ${pins} >/dev/null`,
   ...ids.map((id) => `echo "@@@ ${id}"; python -W ignore /listings/${id}.py 2>/dev/null`),
 ].join("\n");

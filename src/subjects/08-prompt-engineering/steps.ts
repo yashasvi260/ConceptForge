@@ -1,34 +1,49 @@
 import type { LessonStep } from "../../core/types";
 
 /**
- * Every number in this module comes from recorded runs: 16 prompt variants × 8 tickets × 4 samples, for
- * gemma4:12b and qwen2.5-coder:1.5b (claims.test.ts checks the statements below against the recordings).
+ * Curriculum v2, Module 08 (plan: docs/research/module08-coverage.md). Deep lessons use Module 06's BANKING77 queries,
+ * GSM8K and the recordings in data/lesson.json. Steps not yet converted keep the old 8-ticket views, whose numbers come
+ * from 16 prompt variants × 8 tickets × 4 samples (claims.test.ts checks those statements against the recordings).
  */
 export const steps: LessonStep[] = [
   {
-    id: "prompt-matters",
-    title: "The prompt is the program",
-    summary: "Modules 04 and 05 used one-line prompts. Here we change the prompt piece by piece and measure what each piece really does.",
+    id: "prompt-anatomy",
+    deep: true,
+    title: "What the model actually reads",
+    summary: "Your messages reach the model as one string built by its chat template. See that string, its parts, and what each part costs.",
     body: [
-      "With a pretrained LLM you don't change the weights to get a different behaviour: you change the **prompt**. Prompt engineering is writing that input well, and checking that it works.",
-      "The task: read a bank ticket and return four fields as JSON (category, amount, currency, urgent). We have 8 tickets with known answers, so every prompt can be **scored**.",
-      "Every prompt variant was sent to two real models, a 12-billion-parameter gemma4 and a 1.5-billion-parameter qwen2.5-coder, four times per ticket. Nothing here is hand-written.",
+      "A **chat template** wraps each message in special tokens and ends with the opening of the assistant's turn. Templates differ: the same two messages are 29 tokens for gemma4:12b and 24 for qwen2.5-coder:1.5b, and Qwen adds its own system prompt when you send none.",
+      "Module 06's prompts have an instruction, a category list, a format line, sometimes examples, the message and an output indicator. Only the message changes, so 85% to 98% of each prompt is paid again on every request.",
     ],
-    tryIt: "Look at the ticket and the correct JSON on the right.",
-    keyTakeaway: "Prompts are programs for LLMs, so treat them like code: test them on cases with known answers.",
-    view: "intro",
+    tryIt: "Send qwen2.5-coder a lone user message and find the tokens you didn't write.",
+    keyTakeaway: "Look at the rendered prompt, not the message list; count each part's tokens, and keep the fixed parts first.",
+    callout: "prompt tokens = template tokens + Σ message tokens",
+    view: "anatomy-template",
   },
   {
-    id: "anatomy",
-    title: "Anatomy of a prompt",
-    summary: "A full prompt has parts: a role, examples, the instruction and output format, a reasoning cue, the input, and optionally a schema.",
+    id: "instructions",
+    title: "The prompt builder",
+    summary: "Switch the four parts on and off and see the recorded accuracy, validity, consistency and prompt size of all 16 combinations.",
     body: [
-      "**Role / system prompt**: who the model should act as. **Examples** (few-shot): solved cases to imitate. **Instruction**: the task and the output format. **Reasoning cue**: “think step by step”. **Input**: the actual ticket. **Schema**: a machine-checkable output shape.",
-      "On the right is the prompt with every part switched on. The next steps switch them on one at a time.",
+      "Each combination was run 4 times per ticket: once at temperature 0 (scored for accuracy) and three times at 0.8 (to see how much the answers vary).",
+      "**Answers per ticket** counts how many different answers the 4 samples gave: 1 means always the same. **Prompt tokens** is the model's own count.",
+      "Edit the ticket text to try your own: there's no recording for it, so connect your Ollama to run it live.",
     ],
-    tryIt: "Find each coloured part in the full prompt.",
-    keyTakeaway: "Role, examples, instruction, reasoning, input and output format are separate, testable parts.",
-    view: "anatomy",
+    tryIt: "Find the most accurate and the most consistent combination for the small model.",
+    keyTakeaway: "Measure every prompt change on a test set: accuracy, validity, consistency and cost together.",
+    view: "builder",
+  },
+  {
+    id: "roles",
+    title: "Roles and system prompts",
+    summary: "A system prompt sets who the model is and the house rules. Its effect is real but usually small.",
+    body: [
+      "Chat models accept a separate **system** message. Teams use it for persona, tone and rules (“never guess values that aren't in the message”).",
+      "On this task a role changes little for either model. Its value grows with rules the model wouldn't follow by default, and it costs tokens on every call.",
+    ],
+    tryIt: "Switch to the small model and compare its consistency with and without the role.",
+    keyTakeaway: "System prompts carry persona and rules; check their effect like any other change.",
+    view: "role",
   },
   {
     id: "few-shot",
@@ -45,16 +60,18 @@ export const steps: LessonStep[] = [
     view: "fewshot",
   },
   {
-    id: "role",
-    title: "Roles and system prompts",
-    summary: "A system prompt sets who the model is and the house rules. Its effect is real but usually small.",
+    id: "structured",
+    title: "Structured outputs (JSON schema)",
+    summary: "With a schema, Ollama only lets the model pick tokens that keep the JSON valid. Both models produced valid JSON every time.",
     body: [
-      "Chat models accept a separate **system** message. Teams use it for persona, tone and rules (“never guess values that aren't in the message”).",
-      "On this task a role changes little for either model. Its value grows with rules the model wouldn't follow by default, and it costs tokens on every call.",
+      "Asking for JSON in words usually works, but not always: the small model sometimes wraps it in prose or breaks a field type. Software downstream needs it to parse every time.",
+      "**Structured outputs** pass a JSON schema as Ollama's `format`. During decoding (Module 04) the next-token choices are restricted to those that keep the output valid against the schema.",
+      "In the recordings, every variant with the schema produced valid JSON on every sample, for both models.",
     ],
-    tryIt: "Switch to the small model and compare its consistency with and without the role.",
-    keyTakeaway: "System prompts carry persona and rules; check their effect like any other change.",
-    view: "role",
+    tryIt: "Pick the small model and compare the Valid JSON counts.",
+    keyTakeaway: "Schemas turn “please reply in JSON” into a guarantee by constraining decoding.",
+    callout: "format = JSON schema → only schema-valid tokens can be sampled",
+    view: "schema",
   },
   {
     id: "cot",
@@ -71,34 +88,7 @@ export const steps: LessonStep[] = [
     view: "cot",
   },
   {
-    id: "structured",
-    title: "Structured outputs (JSON schema)",
-    summary: "With a schema, Ollama only lets the model pick tokens that keep the JSON valid. Both models produced valid JSON every time.",
-    body: [
-      "Asking for JSON in words usually works, but not always: the small model sometimes wraps it in prose or breaks a field type. Software downstream needs it to parse every time.",
-      "**Structured outputs** pass a JSON schema as Ollama's `format`. During decoding (Module 04) the next-token choices are restricted to those that keep the output valid against the schema.",
-      "In the recordings, every variant with the schema produced valid JSON on every sample, for both models.",
-    ],
-    tryIt: "Pick the small model and compare the Valid JSON counts.",
-    keyTakeaway: "Schemas turn “please reply in JSON” into a guarantee by constraining decoding.",
-    callout: "format = JSON schema → only schema-valid tokens can be sampled",
-    view: "schema",
-  },
-  {
-    id: "builder",
-    title: "The prompt builder",
-    summary: "Switch the four parts on and off and see the recorded accuracy, validity, consistency and prompt size of all 16 combinations.",
-    body: [
-      "Each combination was run 4 times per ticket: once at temperature 0 (scored for accuracy) and three times at 0.8 (to see how much the answers vary).",
-      "**Answers per ticket** counts how many different answers the 4 samples gave: 1 means always the same. **Prompt tokens** is the model's own count.",
-      "Edit the ticket text to try your own: there's no recording for it, so connect your Ollama to run it live.",
-    ],
-    tryIt: "Find the most accurate and the most consistent combination for the small model.",
-    keyTakeaway: "Measure every prompt change on a test set: accuracy, validity, consistency and cost together.",
-    view: "builder",
-  },
-  {
-    id: "inspector",
+    id: "self-consistency",
     title: "The probability inspector",
     summary: "Every output token came with its probability and the runner-up tokens. Low-probability tokens show where the model hesitated.",
     body: [
@@ -111,7 +101,7 @@ export const steps: LessonStep[] = [
     view: "inspector",
   },
   {
-    id: "chain",
+    id: "chaining",
     title: "Prompt chaining",
     summary: "Split a job into steps: extract the fields as JSON, then write the customer reply from that JSON.",
     body: [
@@ -123,7 +113,7 @@ export const steps: LessonStep[] = [
     view: "chain",
   },
   {
-    id: "recap",
+    id: "evaluate-prompts",
     title: "Up next: answers grounded in your documents",
     summary: "So far the model answered from what it learned in training. Module 09 lets it answer from your own documents, with sources.",
     body: [

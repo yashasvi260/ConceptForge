@@ -9,7 +9,7 @@ const subject: SubjectModule = {
   id: "08-prompt-engineering",
   title: "Prompt Engineering",
   shortTitle: "Prompting",
-  tagline: "Roles, examples, step-by-step reasoning and JSON schemas, measured on 512 real gemma4 runs.",
+  tagline: "What a model reads, then instructions, roles, examples, structure and reasoning, each measured on real bank queries and maths problems.",
   category: PART_TITLES[2],
   part: 2,
   moduleNumber: 8,
@@ -23,6 +23,7 @@ const subject: SubjectModule = {
   accent: "amber",
   steps,
   challenges,
+  loadDeep: () => import("./deep").then((m) => m.content),
   Stage: lazyStage(() => import("./Stage")),
 };
 

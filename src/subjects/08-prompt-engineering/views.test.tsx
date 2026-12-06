@@ -42,11 +42,6 @@ describe("Module 08 content", () => {
 });
 
 describe("Module 06 views", () => {
-  it("the intro names both recorded models", () => {
-    renderStep("intro");
-    expect(screen.getByText(/gemma4:12b/)).toHaveTextContent(/qwen2.5-coder:1.5b/);
-  });
-
   it("prompt builder: toggling a component changes the prompt and the recorded numbers", async () => {
     renderStep("builder");
     const acc = await screen.findByTestId("combo-accuracy");

@@ -16,11 +16,12 @@ const onCourse = () => screen.queryByRole("heading", { level: 1, name: "LLM Mast
 const openFirst = () => {
   window.location.hash = `#/${first.id}/1`;
 };
-/** A module that still uses the split layout (Auto-Play and key takeaway live there). */
-const plain = SUBJECTS.find((s) => s.steps.every((st) => !st.deep))!;
+/** A module with steps that still use the split layout (Auto-Play and key takeaway live there), and its first such step. */
+const plain = SUBJECTS.find((s) => s.steps.some((st) => !st.deep))!;
+const plainStart = plain.steps.findIndex((st) => !st.deep) + 1;
 const plainCounter = (i: number) => new RegExp(`Step ${i} / ${plain.steps.length}`);
 const openPlain = () => {
-  window.location.hash = `#/${plain.id}/1`;
+  window.location.hash = `#/${plain.id}/${plainStart}`;
 };
 
 describe("App shell: course overview", () => {
@@ -84,7 +85,7 @@ describe("App shell: course overview", () => {
         vi.advanceTimersByTime(AUTOPLAY_MS * 2 + 10);
       });
       fireEvent.click(screen.getByRole("button", { name: new RegExp(`^Module ${String(plain.moduleNumber).padStart(2, "0")}.*${plain.title}`) }));
-      expect(screen.getByText(plainCounter(1))).toBeInTheDocument();
+      expect(screen.getByText(plainCounter(plainStart))).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Start auto-play" })).toBeInTheDocument();
     } finally {
       vi.useRealTimers();
@@ -176,7 +177,7 @@ describe("App shell: module player", () => {
       act(() => {
         vi.advanceTimersByTime(AUTOPLAY_MS + 10);
       });
-      expect(screen.getByText(plainCounter(2))).toBeInTheDocument();
+      expect(screen.getByText(plainCounter(plainStart + 1))).toBeInTheDocument();
       fireEvent.keyDown(window, { key: " ", code: "Space" });
       expect(screen.getByRole("button", { name: "Start auto-play" })).toBeInTheDocument();
     } finally {
@@ -246,7 +247,7 @@ describe("App shell: module player", () => {
   });
 
   it("shows the step's key takeaway when it has one", () => {
-    const withTakeaway = plain.steps.findIndex((s) => s.keyTakeaway);
+    const withTakeaway = plain.steps.findIndex((s) => !s.deep && s.keyTakeaway);
     if (withTakeaway < 0) return;
     window.location.hash = `#/${plain.id}/${withTakeaway + 1}`;
     render(<App />);

@@ -1,0 +1,12 @@
+{
+  "chat-templates": {
+    "code": "# What a chat model actually reads: one conversation rendered by each model's own chat template, with its token count.\n# Only the tokenizers are downloaded (a few MB), not the models.\nfrom transformers import AutoTokenizer\n\nconversation = [\n    {\"role\": \"system\", \"content\": \"You route bank messages.\"},\n    {\"role\": \"user\", \"content\": \"My card has not arrived.\"},\n]\nfor repo in [\"google/gemma-4-12B-it\", \"Qwen/Qwen2.5-Coder-1.5B-Instruct\"]:\n    tok = AutoTokenizer.from_pretrained(repo)\n    for name, messages in [(\"system + user\", conversation), (\"user only\", conversation[1:])]:\n        text = tok.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)\n        n = len(tok(text, add_special_tokens=False)[\"input_ids\"])\n        print(f\"{repo}, {name}: {n} tokens\")\n        print(f\"  {text!r}\")\n",
+    "output": "google/gemma-4-12B-it, system + user: 29 tokens\n  '<bos><|turn>system\\nYou route bank messages.<turn|>\\n<|turn>user\\nMy card has not arrived.<turn|>\\n<|turn>model\\n<|channel>thought\\n<channel|>'\ngoogle/gemma-4-12B-it, user only: 19 tokens\n  '<bos><|turn>user\\nMy card has not arrived.<turn|>\\n<|turn>model\\n<|channel>thought\\n<channel|>'\nQwen/Qwen2.5-Coder-1.5B-Instruct, system + user: 24 tokens\n  '<|im_start|>system\\nYou route bank messages.<|im_end|>\\n<|im_start|>user\\nMy card has not arrived.<|im_end|>\\n<|im_start|>assistant\\n'\nQwen/Qwen2.5-Coder-1.5B-Instruct, user only: 35 tokens\n  '<|im_start|>system\\nYou are Qwen, created by Alibaba Cloud. You are a helpful assistant.<|im_end|>\\n<|im_start|>user\\nMy card has not arrived.<|im_end|>\\n<|im_start|>assistant\\n'",
+    "ranAt": "2026-12-05",
+    "image": "python:3.12-slim",
+    "packages": {
+      "transformers": "5.22.2",
+      "jinja2": "3.1.6"
+    }
+  }
+}

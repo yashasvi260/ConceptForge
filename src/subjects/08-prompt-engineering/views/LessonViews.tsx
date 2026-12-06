@@ -1,53 +1,14 @@
-import { FileText, Link2, Split } from "lucide-react";
+import { Link2, Split } from "lucide-react";
 import { Panel } from "../../../components/ui";
 import { GenerationPanel } from "../../../llm/GenerationPanel";
 import { findRecording, type RecordingFile } from "../../../llm/recordings";
 import chainRec from "../data/recordings/chain.json";
 import { comboStats } from "../experiment";
-import { TASK, TICKETS, buildPrompt, recordingKey, type Combo } from "../prompts";
+import { recordingKey, type Combo } from "../prompts";
 import { useExperiment, type ModelChoice } from "../useExperiment";
 import { LoadError, ModelPicker, StatsRow, TicketPicker } from "./shared";
 
 const CHAIN = chainRec as RecordingFile;
-const ALL: Combo = { role: true, fewShot: true, cot: true, schema: true };
-
-export function IntroView() {
-  const t = TICKETS[0]!;
-  return (
-    <Panel title="The task: turn a ticket into data" icon={<FileText size={14} />}>
-      <p className="text-sm text-slate-300">“{t.text}”</p>
-      <pre className="mt-2 rounded-lg bg-slate-950 p-2.5 font-mono text-xs text-emerald-200">{JSON.stringify(t.gold, null, 2)}</pre>
-      <p className="mt-2 text-sm text-slate-400">
-        Four fields, {TICKETS.length} test tickets with known answers. Every prompt variant in this module was sent to two models, gemma4:12b and
-        qwen2.5-coder:1.5b, for every ticket, four times each, and scored automatically.
-      </p>
-    </Panel>
-  );
-}
-
-export function AnatomyView() {
-  const p = buildPrompt(ALL, TICKETS[0]!.text);
-  const parts: [string, string, string][] = [
-    ["Role / system", p.system ?? "", "border-violet-500/50"],
-    ["Examples (few-shot)", TASK.fewShot.map((e) => `Message: ${e.text}\nJSON: ${JSON.stringify(e.answer)}`).join("\n\n"), "border-sky-500/50"],
-    ["Instruction + output format", TASK.instruction, "border-emerald-500/50"],
-    ["Reasoning", TASK.cotSchema, "border-amber-500/50"],
-    ["Input", `Message: ${TICKETS[0]!.text}`, "border-rose-500/50"],
-    ["Structured output (schema)", JSON.stringify(p.format), "border-cyan-500/50"],
-  ];
-  return (
-    <Panel title="Anatomy of a prompt">
-      <div className="space-y-2">
-        {parts.map(([name, text, border]) => (
-          <section key={name} aria-label={name} className={`rounded-lg border-l-4 ${border} bg-slate-950/60 p-2.5`}>
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{name}</div>
-            <pre className="mt-1 whitespace-pre-wrap font-mono text-[11px] text-slate-300">{text}</pre>
-          </section>
-        ))}
-      </div>
-    </Panel>
-  );
-}
 
 /** Two prompt variants side by side, with their recorded results and one ticket's answers. */
 export function CompareView({ a, b, labels, ticketId, setTicketId, model, setModel }: { a: Combo; b: Combo; labels: [string, string]; ticketId: string; setTicketId: (id: string) => void; model: ModelChoice; setModel: (m: ModelChoice) => void }) {

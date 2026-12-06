@@ -17,7 +17,7 @@ export const challenges: ChallengeItem[] = [
     correctIndex: 1,
     hint: "One good-looking answer proves little.",
     explanation: "Prompt changes must be measured on many inputs (and several samples at temperature > 0) to tell real gains from luck.",
-    relatedStepId: "builder",
+    relatedStepId: "instructions",
   },
   {
     id: "schema",
@@ -44,7 +44,7 @@ export const challenges: ChallengeItem[] = [
     correctIndex: 1,
     hint: "Low probability = the model saw strong alternatives.",
     explanation: "A low-probability token marks hesitation. It doesn't prove an error, but it's a cheap signal for human review.",
-    relatedStepId: "inspector",
+    relatedStepId: "self-consistency",
   },
   {
     id: "chaining",
@@ -53,6 +53,6 @@ export const challenges: ChallengeItem[] = [
     correctIndex: 1,
     hint: "Think about debugging and reuse.",
     explanation: "Chains break a task into testable steps; step 1's JSON can also go to other systems.",
-    relatedStepId: "chain",
+    relatedStepId: "chaining",
   },
 ];

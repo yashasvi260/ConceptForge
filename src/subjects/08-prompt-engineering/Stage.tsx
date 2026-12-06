@@ -3,7 +3,13 @@ import type { StageProps } from "../../core/types";
 import { TICKETS, type Combo } from "./prompts";
 import type { ModelChoice } from "./useExperiment";
 import { BuilderView, InspectorView } from "./views/BuilderViews";
-import { AnatomyView, ChainView, CompareView, IntroView, RecapView } from "./views/LessonViews";
+import { ChainView, CompareView, RecapView } from "./views/LessonViews";
+import { CostLab, PartsLab, TemplateLab } from "./views/labs/AnatomyLabs";
+
+/** Concept labs of the deep lessons: recorded results. */
+const LABS: Record<string, () => React.JSX.Element> = {
+  "anatomy-template": TemplateLab, "anatomy-parts": PartsLab, "anatomy-cost": CostLab,
+};
 
 const OFF: Combo = { role: false, fewShot: false, cot: false, schema: false };
 
@@ -12,11 +18,9 @@ export function Stage({ step }: StageProps) {
   const [ticketId, setTicketId] = useState(TICKETS[0]!.id);
   const [model, setModel] = useState<ModelChoice>("gemma");
   const t = { ticketId, setTicketId, model, setModel };
+  const Lab = step.view ? LABS[step.view] : undefined;
+  if (Lab) return <Lab />;
   switch (step.view) {
-    case "intro":
-      return <IntroView />;
-    case "anatomy":
-      return <AnatomyView />;
     case "fewshot":
       return <CompareView a={OFF} b={{ ...OFF, fewShot: true }} labels={["Zero-shot", "Few-shot (2 examples)"]} {...t} />;
     case "role":
