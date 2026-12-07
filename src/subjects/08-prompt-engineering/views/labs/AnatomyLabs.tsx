@@ -13,7 +13,7 @@ const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 const show = (s: string) => s.replace(/\n/g, "↵\n");
 
 /** A rendered prompt with the template's special tokens picked out. */
-function Rendered({ text, label }: { text: string; label: string }) {
+export function Rendered({ text, label }: { text: string; label: string }) {
   return (
     <pre aria-label={label} className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap rounded-md border border-slate-800 bg-slate-950 p-2 font-mono text-xs text-slate-200">
       {show(text).split(SPECIAL).map((piece, i) => (i % 2 ? <span key={i} className="rounded bg-amber-500/20 text-amber-200">{piece}</span> : <span key={i}>{piece}</span>))}

@@ -1,92 +1,11 @@
-import { Blocks, Microscope } from "lucide-react";
+import { Microscope } from "lucide-react";
 import { useState } from "react";
-import { Panel, Toggle } from "../../../components/ui";
-import { GenerationPanel } from "../../../llm/GenerationPanel";
+import { Panel } from "../../../components/ui";
 import { findRecording } from "../../../llm/recordings";
-import { comboStats } from "../experiment";
-import { TICKETS, buildPrompt, comboKey, recordingKey, type Combo } from "../prompts";
+import { comboKey, recordingKey, type Combo } from "../prompts";
 import { tokenProbs } from "../probs";
-import { extractJson, scoreExtraction } from "../scoring";
-import { emptyFile, useExperiment, type ModelChoice } from "../useExperiment";
-import { LoadError, ModelPicker, StatsRow, TicketPicker } from "./shared";
-
-const COMPONENTS: { key: keyof Combo; label: string; description: string }[] = [
-  { key: "role", label: "Role", description: "a system prompt saying who the model should be" },
-  { key: "fewShot", label: "Few-shot examples", description: "two solved examples" },
-  { key: "cot", label: "Chain-of-thought", description: "think step by step first" },
-  { key: "schema", label: "JSON schema", description: "constrain the output to a schema" },
-];
-
-export function BuilderView({ combo, setCombo, ticketId, setTicketId, model, setModel }: { combo: Combo; setCombo: (c: Combo) => void; ticketId: string; setTicketId: (id: string) => void; model: ModelChoice; setModel: (m: ModelChoice) => void }) {
-  const { file, error, retry } = useExperiment(model);
-  const ticket = TICKETS.find((t) => t.id === ticketId)!;
-  const [edited, setEdited] = useState<{ id: string; text: string } | null>(null);
-  const text = edited?.id === ticketId ? edited.text : ticket.text;
-  const isOriginal = text === ticket.text;
-  const p = buildPrompt(combo, text);
-  const stats = file ? comboStats(file, combo) : null;
-  const rec = file && isOriginal ? findRecording(file, recordingKey(combo, ticketId, 0)) : undefined;
-  const samples = file && isOriginal ? [1, 2, 3].map((s) => findRecording(file, recordingKey(combo, ticketId, s))) : [];
-  const score = rec ? scoreExtraction(extractJson(rec.output), ticket.gold) : null;
-
-  return (
-    <Panel title="Modular prompt builder" icon={<Blocks size={14} />}>
-      <div className="mb-3">
-        <ModelPicker value={model} onChange={setModel} />
-      </div>
-      <div className="grid gap-2 sm:grid-cols-2">
-        {COMPONENTS.map((c) => (
-          <Toggle key={c.key} label={c.label} description={c.description} checked={combo[c.key]} onChange={(v) => setCombo({ ...combo, [c.key]: v })} />
-        ))}
-      </div>
-      <p className="mt-2 font-mono text-[11px] text-slate-500">combination {comboKey(combo)} · 8 tickets × 4 samples recorded</p>
-      {error && <LoadError retry={retry} />}
-      <div className="mt-3">
-        <StatsRow s={stats} tokens={rec?.promptEvalCount ?? null} model={(file ?? emptyFile(model)).model} />
-      </div>
-      <div className="mt-4 grid gap-3 lg:grid-cols-2">
-        <div className="space-y-2">
-          <TicketPicker value={ticketId} onChange={(id) => setTicketId(id)} />
-          <label className="block text-sm">
-            <span className="text-slate-300">Ticket text (edit to try your own)</span>
-            <textarea
-              aria-label="Ticket text"
-              rows={2}
-              value={text}
-              onChange={(e) => setEdited({ id: ticketId, text: e.target.value })}
-              className="mt-1 w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-sm text-slate-200"
-            />
-          </label>
-          <p className="text-[11px] uppercase tracking-wider text-slate-500">Full prompt</p>
-          <pre data-testid="full-prompt" className="max-h-72 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-950 p-2.5 font-mono text-[11px] text-slate-300">
-            {p.system ? `[system] ${p.system}\n\n` : ""}
-            {p.prompt}
-            {p.format ? `\n\n[format = JSON schema]\n${JSON.stringify(p.format)}` : ""}
-          </pre>
-        </div>
-        <div className="space-y-2">
-          <GenerationPanel title="Answer · temperature 0" file={file ?? emptyFile(model)} recording={rec} loading={!file && isOriginal} live={{ request: { model: (file ?? emptyFile(model)).model, ...p, temperature: 0 } }} />
-          {score && (
-            <p className="text-sm text-slate-300">
-              Score: <span className="font-mono">{score.valid ? `${score.fieldsCorrect} / 4 fields` : "invalid JSON"}</span> · correct answer{" "}
-              <span className="font-mono text-xs text-slate-400">{JSON.stringify(ticket.gold)}</span>
-            </p>
-          )}
-          {samples.length > 0 && (
-            <details className="text-xs text-slate-400">
-              <summary className="cursor-pointer">3 more samples at temperature 0.8</summary>
-              {samples.map((r, i) => (
-                <pre key={i} className="mt-1 whitespace-pre-wrap rounded bg-slate-950 p-2 font-mono text-[11px] text-slate-300">
-                  {r?.output ?? "–"}
-                </pre>
-              ))}
-            </details>
-          )}
-        </div>
-      </div>
-    </Panel>
-  );
-}
+import { useExperiment, type ModelChoice } from "../useExperiment";
+import { LoadError, ModelPicker, TicketPicker } from "./shared";
 
 export function InspectorView({ combo, ticketId, setTicketId, model, setModel }: { combo: Combo; ticketId: string; setTicketId: (id: string) => void; model: ModelChoice; setModel: (m: ModelChoice) => void }) {
   const { file, error, retry } = useExperiment(model);
@@ -101,7 +20,7 @@ export function InspectorView({ combo, ticketId, setTicketId, model, setModel }:
         <ModelPicker value={model} onChange={setModel} />
         <TicketPicker value={ticketId} onChange={setTicketId} />
       </div>
-      <p className="mt-2 font-mono text-[11px] text-slate-500">combination {comboKey(combo)} (set on the builder step)</p>
+      <p className="mt-2 font-mono text-[11px] text-slate-500">combination {comboKey(combo)} (the plain prompt: no role, examples, reasoning or schema)</p>
       {error ? (
         <LoadError retry={retry} />
       ) : !file ? (

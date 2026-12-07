@@ -20,6 +20,10 @@ export const PARTS = ["instruction", "categories", "format", "examples", "messag
 export type PartName = (typeof PARTS)[number];
 export type PartCounts = Partial<Record<PartName, number>>;
 export interface Anatomy { fixed: PartCounts; varies: PartName[]; message: number[]; total: number[]; rows_if_varying: PartCounts[] | null }
+export const VARIANTS = ["bare", "names", "descriptions", "reversed", "shuffle1", "shuffle2", "shuffle3", "message-first", "guard"] as const;
+export type Variant = (typeof VARIANTS)[number];
+export const ORDERS = ["original", "reversed", "shuffle1", "shuffle2", "shuffle3"] as const;
+export type OrderName = (typeof ORDERS)[number];
 export interface Run { out: string[]; pt: number[]; et: number[]; ms: number[] }
 
 export const M08 = raw as unknown as {
@@ -30,7 +34,17 @@ export const M08 = raw as unknown as {
     ollama: string;
     prompts: Record<PromptKind, string>;
     labels: string[];
+    descriptions: string[];
     test: { texts: string[]; y: number[] };
     runs: Record<ModelName, Record<PromptKind, Run>>;
+  };
+  /** Lesson 2's prompt variants (scripts/record-m08-instructions.mjs): runs keyed "<variant>/test" or "<variant>/oos". */
+  instructions: {
+    ollama: string;
+    options: { num_ctx: number; temperature: number; num_predict: number };
+    prompts: Record<Variant, string>;
+    orders: Record<OrderName, number[]>;
+    oos: { texts: string[]; intents: string[] };
+    runs: Record<ModelName, Record<string, Run>>;
   };
 };

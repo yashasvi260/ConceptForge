@@ -121,6 +121,42 @@ const WRONG: [step: string, part: string, code: string][] = [
   ["prompt-anatomy", "p3", edited("prompt-anatomy", "p3", "i = start - content_start", "i = start")],
   // Separators belong to the part before them.
   ["prompt-anatomy", "p3", edited("prompt-anatomy", "p3", 'spans = [("instruction", 0, cat), ("categories", cat, ans)]', 'cat, ans = cat + 2, ans + 2\n    spans = [("instruction", 0, cat), ("categories", cat, ans)]')],
+  // Ignores the order it was given.
+  ["instructions", "p1", edited("instructions", "p1", "order = range(len(labels)) if order is None else order", "order = range(len(labels))")],
+  // Puts the guard after the format line.
+  ["instructions", "p1", edited("instructions", "p1", 'body = HEAD + lines + (GUARD if guard else "") + ANSWER', 'body = HEAD + lines + ANSWER + (GUARD if guard else "")')],
+  // Message first, but the output indicator after a blank line as in the usual layout.
+  ["instructions", "p1", edited("instructions", "p1", 'return f"Message: {message}\\n\\n{body}\\nCategory:"', 'return f"Message: {message}\\n\\n{body}\\n\\nCategory:"')],
+  // Substring match: declined_cash_withdrawal counts as declined.
+  ["instructions", "p2", edited("instructions", "p2", 'pattern = r"(?<![a-z_])" + label.replace("_", "[_ ]") + r"(?![a-z_])"', 'pattern = label.replace("_", "[_ ]")')],
+  // Takes the category mentioned last.
+  ["instructions", "p2", edited("instructions", "p2", "return min(found)[1] if found else None", "return max(found)[1] if found else None")],
+  // Case-sensitive.
+  ["instructions", "p2", edited("instructions", "p2", "text = answer.lower()", "text = answer")],
+  // Underscores only: "lost card" is missed.
+  ["instructions", "p2", edited("instructions", "p2", 'label.replace("_", "[_ ]")', "label")],
+  // Counts only answers that flipped between right and wrong as changed.
+  ["instructions", "p3", edited("instructions", "p3", "changed = sum(p != q for p, q in zip(a, b))", "changed = sum((p == t) != (q == t) for p, q, t in zip(a, b, y))")],
+  // "Right in at least one" computed as right in all.
+  ["instructions", "p3", edited("instructions", "p3", '"any_right": sum(any(p == t', '"any_right": sum(all(p == t')],
+  // Examples inline separated by blank lines, unlike Module 06's prompt.
+  ["roles", "p1", edited("roles", "p1", '"\\n".join(f"{ask(m)} {a}"', '"\\n\\n".join(f"{ask(m)} {a}"')],
+  // The example's assistant turn repeats the indicator ("Letter: A") instead of the answer alone.
+  ["roles", "p1", edited("roles", "p1", '{"role": "assistant", "content": a}', '{"role": "assistant", "content": f"{indicator} {a}"}')],
+  // Instructions repeated in the last user turn.
+  ["roles", "p1", edited("roles", "p1", 'return msgs + [{"role": "user", "content": ask(message)}]', 'return msgs + [{"role": "user", "content": f"{instructions}\\n\\n{ask(message)}"}]')],
+  // Greedy content: one turn swallows the rest.
+  ["roles", "p2", edited("roles", "p2", 'r"<\\|im_start\\|>(\\w+)\\n(.*?)<\\|im_end\\|>\\n"', 'r"<\\|im_start\\|>(\\w+)\\n(.*)<\\|im_end\\|>\\n"')],
+  // Without DOTALL, content spanning lines is missed.
+  ["roles", "p2", edited("roles", "p2", "re.findall(TURN[model], text, flags=re.DOTALL)", "re.findall(TURN[model], text)")],
+  // Keeps Gemma's "model" role.
+  ["roles", "p2", edited("roles", "p2", '"assistant" if role == "model" else role', "role")],
+  // Strips the content, losing Qwen's whitespace.
+  ["roles", "p2", edited("roles", "p2", '"content": content}', '"content": content.strip()}')],
+  // One pass: removing a marker can leave a new one.
+  ["roles", "p3", edited("roles", "p3", "while any(m in text for m in markers):\n        for m in markers:\n            text", "for m in markers:\n        if True:\n            text")],
+  // Cleans the system message too.
+  ["roles", "p3", edited("roles", "p3", 'm if m["role"] == "system" else ', "")],
 ];
 
 describe("wrong answers fail", () => {

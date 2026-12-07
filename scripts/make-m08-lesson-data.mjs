@@ -3,6 +3,7 @@
 // only: no number is edited.
 //   node scripts/record-m08-templates.mjs     (chat templates and tokens, Hugging Face tokenizers in Docker)
 //   node scripts/make-m08-gsm8k-data.mjs      (the GSM8K sample)
+//   node scripts/record-m08-instructions.mjs  (lesson 2's prompt variants, Ollama)
 //   node scripts/make-m08-lesson-data.mjs
 // Module 06's recorded Ollama runs (scripts/record-m06-llm.mjs) supply the classification prompts and their results.
 import { readFileSync, writeFileSync } from "node:fs";
@@ -29,11 +30,19 @@ for (const [model, m] of Object.entries(L.models)) {
     runs[model][kind] = { out: r.map((x) => x.out), pt: r.map((x) => x.pt), et: r.map((x) => x.et), ms: r.map((x) => x.ms) };
   }
 }
+// Lesson 2: prompts that each change one thing (scripts/record-m08-instructions.mjs)
+const I = read(DATA, "instructions.json");
+const iruns = {};
+for (const [model, m] of Object.entries(I.models)) {
+  iruns[model] = {};
+  for (const [key, r] of Object.entries(m.runs)) iruns[model][key] = { out: r.map((x) => x.out), pt: r.map((x) => x.pt), et: r.map((x) => x.et), ms: r.map((x) => x.ms) };
+}
 const out = {
   templates: { versions: T.versions, models: T.models },
   anatomy, samples,
   // Module 06's classification prompts, sent to Ollama as one user message each, and what came back
-  m06: { ollama: L.ollama, prompts: L.prompts, labels: ids, test: { texts: test.map((q) => q.text), y: test.map((q) => ids.indexOf(q.label)) }, runs },
+  m06: { ollama: L.ollama, prompts: L.prompts, labels: ids, descriptions: B.labels.map((l) => l.description), test: { texts: test.map((q) => q.text), y: test.map((q) => ids.indexOf(q.label)) }, runs },
+  instructions: { ollama: I.ollama, options: I.options, prompts: I.prompts, orders: I.orders, oos: { texts: I.oos.map((q) => q.text), intents: I.oos.map((q) => q.intent) }, runs: iruns },
 };
 writeFileSync(resolve(DATA, "lesson.json"), JSON.stringify(out));
 console.log(`wrote lesson.json: ${Object.keys(T.models).length} templates, ${test.length} test queries, ${(JSON.stringify(out).length / 1024).toFixed(0)} KiB`);

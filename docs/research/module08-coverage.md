@@ -1,7 +1,8 @@
 # Module 08 coverage checklist (Prompt Engineering)
 
-Status: **plan approved 2026-12-05: BANKING77 + GSM8K, small model stays qwen2.5-coder:1.5b, record with Ollama later** (start with work that needs no new recordings). Branch `m08-prompt-engineering`.
-Lesson 1 (`prompt-anatomy`) done; steps 2–9 keep the old 8-ticket views until converted.
+Status: **plan approved 2026-12-05: BANKING77 + GSM8K, small model stays qwen2.5-coder:1.5b.** 2026-12-06: owner decided **no new model recordings for lessons 3–9** (see "Without new recordings" below). Branch `m08-prompt-engineering`.
+Lessons 1 (`prompt-anatomy`) and 2 (`instructions`) done; steps 3–9 keep the old 8-ticket views until converted.
+Lesson 3 (`roles`) built without new model runs (owner's decision, 2026-12-06): data from the official templates (`data/templates.json`) and the prompt tokens of lesson 2's and Module 06's runs; persona effects cited from Zheng et al. 2024, not measured.
 
 Checked against the owner's reference book (*Hands-On Large Language Models*, ch. 6, in git-ignored `reference/`) as a
 **topic checklist only**: no text, figures, code or example data is taken from it.
@@ -58,6 +59,18 @@ Data (to confirm): BANKING77 test queries (CC BY 4.0, as Modules 06–07) for le
 Models: gemma4:12b (temperature 0, recorded) and one small model for contrast. Recordings need Ollama reachable from
 WSL (it was not on 2026-12-04).
 
+### Without new recordings (owner's decision, 2026-12-06)
+
+The "Measured on" column above is superseded for lessons 3–9. They are built only from data already in the repo plus
+deterministic computation. Effects on model answers that we have not recorded (personas, chain of thought,
+self-consistency, schema-constrained output) are taught from published results, cited as the papers' numbers, never as ours.
+Data already available:
+- the two chat templates and tokenizers (`data/templates.json`, lesson 1);
+- lesson 2's runs (`data/instructions.json`: 11 prompt variants × 2 models, 400 in-scope + 201 out-of-scope queries);
+- Module 06's runs (`m06.runs`: names, descriptions, letters and **fewshot** prompts × 2 models × 400 queries), which
+  give lesson 4 a real zero- vs few-shot comparison and lesson 9 several prompt pairs to test;
+- GSM8K problems and reference answers (`data/gsm8k.json`, text only: no model answers).
+
 ## Findings so far (verified)
 
 - **Lesson 1, templates** (`scripts/record-m08-templates.py`, Hugging Face tokenizers, transformers 5.22.2): the same
@@ -73,3 +86,30 @@ WSL (it was not on 2026-12-04).
   47 (names) or 163 (descriptions) gemma tokens, the 20 examples 467. gemma's median request time grows from 89 ms
   (names) to 239 ms (few-shot) although few-shot answers are shorter; qwen stays at 23–27 ms. Descriptions lift
   accuracy (gemma 75.0 → 88.3%, qwen 55.8 → 71.8%); examples move gemma by one query in 400 (88.5 → 88.8%).
+- **Lesson 2, instructions** (`scripts/record-m08-instructions.mjs`, Ollama 0.40.19, temperature 0, 2 models × 11 runs):
+  re-running Module 06's names and descriptions prompts reproduced all 1,600 answers character for character. Bare
+  prompt (no format line, message unlabelled): gemma 267 exact / 271 parsed of 400, and 6 times it asked for the
+  customer's message (all 8 non-category answers were to questions); qwen 117 exact / 139 parsed, 222 answers
+  unknown_payment. Five category orders of the descriptions prompt: gemma 86.0–89.5%, qwen 58.3–71.8% (Module 06's
+  order was qwen's best; descriptions' gain over names shrinks to 2.5–10.7 points when shuffled). No list-position
+  bias (gemma 9.0–11.4% per position); qwen over-uses delivery_time (87–109 of 400 in every order). Message first:
+  gemma 36 answers changed (+10/−20), qwen 99. Checked and rejected: message-first was not slower to evaluate
+  (no prefix-cache effect visible). None guard on 201 out-of-scope queries (3 × 67 other intents): gemma answered
+  none 130 times for −3 in scope; the 15 intents it never caught are neighbours of our ten; qwen 40 of 201, and the
+  sentence changed 36 in-scope answers (−17 right).
+
+- **Lesson 3, roles** (`deep/worked/roles.py`, no model runs):
+  - Qwen's template adds a 21-token default system turn to every prompt without a system message. Every recorded qwen
+    prompt was sent that way: 25.6% of lesson 2's bare prompt, 3.2% of Module 06's few-shot prompt. Gemma adds none.
+  - Both templates spend 5 tokens of markup per message (opening token, role, newline, closing token, newline), from the
+    recorded "two turns" vs "system and user" renderings; Module 06's 20 examples as turns = 40 messages = 200 tokens.
+  - Role injection (`scripts/check-m08-role-injection.py`, transformers 5.22.2, tokenizers only, run 2026-12-07): both
+    official templates copy a user message's text unchanged, so a message containing the model's own markup renders as
+    4 turns where 2 were sent; each model's own tokenizer makes the forged markers real control tokens (Qwen: 5
+    `<|im_start|>` + 4 `<|im_end|>`, 39 tokens; Gemma 44); the other model's markup is plain text; with
+    `split_special_tokens=True` the prompts become plain text (77 and 70 tokens). Ollama's behaviour was not checked.
+  - Sources checked against their arXiv abstracts: Zheng et al. 2311.10054 (Findings of EMNLP 2024: 162 roles,
+    4 families, 2,410 questions; personas don't improve performance, effect largely random); Wallace et al. 2404.13208
+    (instruction hierarchy, GPT-3.5); Greshake et al. 2302.12173 (indirect prompt injection, incl. Bing's GPT-4 chat).
+  - The readability exercise was dropped (it scored replies that were never recorded).
+

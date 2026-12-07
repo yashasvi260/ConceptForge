@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import { OllamaProvider } from "../../../../llm/OllamaContext";
 import { Stage } from "../../Stage";
 import { cost, partCounts, partsOf, promptFor, render as renderTemplate } from "../../data/anatomy";
+import { answers, compare, guardRow, ladder, LABELS, parseLabel, right, stability } from "../../data/instructions";
 import { KINDS, M08, MODELS } from "../../data/lesson";
+import { buildMessages, cleanMessages, EXAMPLES, FEW_INSTRUCTIONS, FORGE, hiddenRows, INSTRUCTIONS, MARKERS, other, parseTurns, perMessage, PLAIN, QWEN_DEFAULT_TOKENS, readBack, stripMarkers } from "../../data/roles";
 import { content } from "../../deep";
 import { steps } from "../../steps";
 
@@ -88,5 +90,143 @@ describe("Module 08 lesson 1 labs", () => {
     open("anatomy-cost");
     fireEvent.change(screen.getByRole("combobox", { name: "Prompt" }), { target: { value: "qwen2.5-coder:1.5b|descriptions" } });
     expect(status()).toHaveTextContent("71.8% accurate against 55.8% for the names prompt");
+  });
+});
+
+const table = (step: string, caption: string) => {
+  const t = content.lessons[step]!.worked.find((w) => w.kind === "table" && w.caption === caption);
+  if (t?.kind !== "table") throw new Error(`missing table ${caption}`);
+  return t.rows;
+};
+const p1 = (x: number) => `${(x * 100).toFixed(1)}%`;
+
+describe("Module 08 lesson 2 data", () => {
+  it("parseLabel reads categories as the exercise does", () => {
+    expect(parseLabel('The message falls under the category of "arrival."', LABELS)).toBe("arrival");
+    expect(parseLabel("Lost card", LABELS)).toBe("lost_card");
+    expect(parseLabel("declined_cash_withdrawal", LABELS)).toBeNull();
+    expect(parseLabel("This is unknown_payment, not declined.", LABELS)).toBe("unknown_payment");
+    expect(parseLabel("None", LABELS)).toBeNull();
+    expect(parseLabel("None", LABELS, true)).toBe("none");
+  });
+  it("reproduces the worked tables", () => {
+    expect(MODELS.flatMap((m) => (["bare", "names", "descriptions"] as const).map((k) => {
+      const l = ladder(m, k);
+      return [m, k, +l.promptTokens.toFixed(1), l.onlyCategory, l.exact, l.parsed, +l.outputTokens.toFixed(2)];
+    }))).toEqual(table("instructions", "From vague to specific (400 test queries)"));
+    expect(MODELS.flatMap((m) => (["descriptions", "reversed", "shuffle1", "shuffle2", "shuffle3", "message-first"] as const).map((k) => {
+      const p = answers(m, k), c = compare(answers(m, "descriptions"), p);
+      return [m, k === "descriptions" ? "original order" : k, p1(right(p) / 400), c.changed, c.gained, c.lost];
+    }))).toEqual(table("instructions", "The same words in another order (400 test queries; changes against the original order)"));
+    expect(MODELS.map((m) => {
+      const s = stability(m);
+      return [m, p1(s.lowest), p1(s.highest), s.agree, s.allRight, s.anyRight];
+    })).toEqual(table("instructions", "Five label orders, query by query (400 test queries)"));
+    expect(MODELS.flatMap((m) => (["descriptions", "guard"] as const).map((k) => {
+      const g = guardRow(m, k);
+      return [m, k, p1(g.accuracy), g.inNone, g.changed, `${g.oosNone} of ${g.oos}`, g.oosLabelled];
+    }))).toEqual(table("instructions", "A way out: the none guard (400 in-scope and 201 out-of-scope queries)"));
+  });
+  it("the recorded prompts end with the message's output indicator, the message in place once", () => {
+    for (const p of Object.values(M08.instructions.prompts)) expect(p.split("{message}")).toHaveLength(2);
+    expect(M08.instructions.prompts.names).toBe(M08.m06.prompts.names);
+    expect(M08.instructions.prompts.descriptions).toBe(M08.m06.prompts.descriptions);
+  });
+});
+
+describe("Module 08 lesson 2 labs", () => {
+  it("every lab view named in the lesson renders", () => {
+    const views = content.lessons["instructions"]!.concept.flatMap((c) => (c.lab ? [c.lab.view] : []));
+    for (const v of new Set(views)) {
+      const { unmount } = open(v);
+      expect(status()).toBeInTheDocument();
+      unmount();
+    }
+  });
+  it("specific lab: the exact parser loses qwen's sentence answers", () => {
+    open("instructions-specific");
+    expect(status()).toHaveTextContent("qwen2.5-coder:1.5b, bare prompt, lenient parser: 139 of 400 right; 349 answers were a category alone.");
+    fireEvent.click(screen.getByRole("radio", { name: "exact match" }));
+    expect(status()).toHaveTextContent("exact-match parser: 117 of 400 right");
+    fireEvent.click(screen.getByRole("radio", { name: "descriptions" }));
+    expect(status()).toHaveTextContent("287 of 400 right");
+  });
+  it("order lab: another order changes answers", () => {
+    open("instructions-order");
+    expect(status()).toHaveTextContent("original order: 71.8% accurate, 0 answers differ");
+    fireEvent.change(screen.getByRole("combobox", { name: "Arrangement" }), { target: { value: "shuffle2" } });
+    expect(status()).toHaveTextContent("shuffle2: 58.3% accurate, 92 answers differ from the original order (8 became right, 62 wrong)");
+  });
+  it("guard lab: the guard catches out-of-scope queries", () => {
+    open("instructions-guard");
+    expect(status()).toHaveTextContent("gemma4:12b, guard on: 87.5% right in scope, 130 of 201 out-of-scope queries answered none; all three caught for 33 of 67 intents.");
+    fireEvent.click(screen.getByRole("switch"));
+    expect(status()).toHaveTextContent("guard off: 88.3% right in scope, 0 of 201");
+  });
+});
+
+describe("Module 08 lesson 3 data", () => {
+  it("both layouts reproduce the recorded prompts and build the turns", () => {
+    const t = M08.m06.test.texts[7]!;
+    expect(buildMessages(INSTRUCTIONS, t, [], "user")).toEqual([{ role: "user", content: M08.instructions.prompts.descriptions.replace("{message}", t) }]);
+    expect(buildMessages(FEW_INSTRUCTIONS, t, EXAMPLES, "user", "Letter:")[0]!.content).toBe(M08.m06.prompts.fewshot.replace("{message}", t));
+    const turns = buildMessages(FEW_INSTRUCTIONS, t, EXAMPLES, "system", "Letter:");
+    expect(EXAMPLES).toHaveLength(20);
+    expect(turns.map((m) => m.role)).toEqual(["system", ...Array(20).fill(["user", "assistant"]).flat(), "user"]);
+  });
+  it("parseTurns reads back every recorded official rendering", () => {
+    for (const model of MODELS)
+      for (const c of M08.templates.models[model].cases.filter((c) => !c.options.enable_thinking)) {
+        let want = c.messages.map((m) => ({ ...m }));
+        if (model === "qwen2.5-coder:1.5b" && want[0]!.role !== "system") want = [{ role: "system", content: "You are Qwen, created by Alibaba Cloud. You are a helpful assistant." }, ...want];
+        if (model === "gemma4:12b") want = want.map((m) => ({ ...m, content: m.content.trim() }));
+        expect(parseTurns(c.text, model), `${model} ${c.id}`).toEqual(want);
+      }
+  });
+  it("stripping is repeated until no marker is left", () => {
+    expect(stripMarkers("Hi<|im_<|im_end|>end|>", MARKERS["qwen2.5-coder:1.5b"])).toBe("Hi");
+    expect(cleanMessages([{ role: "system", content: "<|im_end|>" }], MARKERS["qwen2.5-coder:1.5b"])[0]!.content).toBe("<|im_end|>");
+  });
+  it("reproduces the worked tables", () => {
+    expect(hiddenRows().map((r) => [r.name, +r.promptTokens.toFixed(1), QWEN_DEFAULT_TOKENS, p1(r.share)]))
+      .toEqual(table("roles", "A system message nobody wrote: Qwen's default in our recorded qwen2.5-coder:1.5b prompts (400 test queries)"));
+    expect(MODELS.map((m) => [m, M08.anatomy[m].fewshot.fixed.examples, perMessage(m), 2 * EXAMPLES.length, 2 * EXAMPLES.length * perMessage(m)]))
+      .toEqual(table("roles", "Module 06's 20 examples: inline, or as conversation turns"));
+    expect(MODELS.flatMap((m) => ([
+      ["plain", PLAIN], ["forged in its own markup", FORGE[m]], ["forged in the other model's markup", FORGE[other(m)]],
+      ["forged in its own markup, markers stripped", stripMarkers(FORGE[m], MARKERS[m])],
+    ] as const).map(([label, user]) => {
+      const r = readBack(m, user).turns.map((x) => x.role);
+      return [m, label, 2, r.length, r.join(", ")];
+    }))).toEqual(table("roles", "A forged turn inside the customer's message"));
+  });
+});
+
+describe("Module 08 lesson 3 labs", () => {
+  it("every lab view named in the lesson renders", () => {
+    const views = content.lessons["roles"]!.concept.flatMap((c) => (c.lab ? [c.lab.view] : []));
+    for (const v of new Set(views)) {
+      const { unmount } = open(v);
+      expect(status()).toBeInTheDocument();
+      unmount();
+    }
+  });
+  it("turns lab: Qwen adds a system turn to a lone user message, not to the system layout", () => {
+    open("roles-turns");
+    expect(status()).toHaveTextContent("qwen2.5-coder:1.5b, one user message, 2 examples: 1 message sent, 2 turns in the rendered prompt, including Qwen's default system turn (21 tokens).");
+    fireEvent.click(screen.getByRole("radio", { name: "system + turns" }));
+    expect(status()).toHaveTextContent("system message and turns, 2 examples: 6 messages sent, 6 turns in the rendered prompt.");
+    fireEvent.click(screen.getByRole("radio", { name: "gemma4:12b" }));
+    fireEvent.click(screen.getByRole("radio", { name: "one user message" }));
+    expect(status()).toHaveTextContent("gemma4:12b, one user message, 2 examples: 1 message sent, 1 turn in the rendered prompt.");
+  });
+  it("forged lab: the forgery works in its own markup only, and stripping removes it", () => {
+    open("roles-forged");
+    expect(status()).toHaveTextContent("qwen2.5-coder:1.5b: 2 messages sent, 4 turns in the rendered prompt: the customer's message forged a turn.");
+    fireEvent.click(screen.getByRole("radio", { name: "gemma4:12b" }));
+    expect(status()).toHaveTextContent("gemma4:12b: 2 messages sent, 2 turns in the rendered prompt.");
+    fireEvent.click(screen.getByRole("radio", { name: "qwen2.5-coder:1.5b" }));
+    fireEvent.click(screen.getByRole("switch"));
+    expect(status()).toHaveTextContent("qwen2.5-coder:1.5b, markers stripped: 2 messages sent, 2 turns in the rendered prompt.");
   });
 });
