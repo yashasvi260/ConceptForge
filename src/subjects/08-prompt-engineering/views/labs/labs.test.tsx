@@ -5,6 +5,7 @@ import { Stage } from "../../Stage";
 import { cost, partCounts, partsOf, promptFor, render as renderTemplate } from "../../data/anatomy";
 import { answers, compare, guardRow, ladder, LABELS, parseLabel, right, stability } from "../../data/instructions";
 import { answers as xAnswers, canContinue, GROUPS, groupStats, mask, overrides, problems, readJson, stepRuns, X } from "../../data/structured";
+import { answerPrompt, checkSteps, compareStats, EXAMPLES as GSM_EXAMPLES, fewShot, FIELDS, fieldsRight as fieldsRightOf, firstNumber, GSM, lastNumber, pairs, readAnswer, zeroShotCot } from "../../data/cot";
 import { effect, FIXED, LETTERS, letterCounts, randomCovered, selectionStats } from "../../data/fewshot";
 import { KINDS, M08, MODELS } from "../../data/lesson";
 import { buildMessages, cleanMessages, EXAMPLES, FEW_INSTRUCTIONS, FORGE, hiddenRows, INSTRUCTIONS, MARKERS, other, parseTurns, perMessage, PLAIN, QWEN_DEFAULT_TOKENS, readBack, stripMarkers } from "../../data/roles";
@@ -339,5 +340,78 @@ describe("Module 08 lesson 5 labs", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Recorded run (temperature 0)" }), { target: { value: "r0f0c1s1:x3" } });
     fireEvent.change(screen.getByRole("slider", { name: /Token/ }), { target: { value: "78" } });
     expect(status()).toHaveTextContent('token 79: Ollama wrote "," instead of the model\'s choice "\\n", which this schema test allows');
+  });
+});
+
+describe("Module 08 lesson 6 data", () => {
+  it("reproduces the worked tables", () => {
+    const lines = new Map<number, number>();
+    for (const p of GSM) { const n = p.solution.split("\n").length; lines.set(n, (lines.get(n) ?? 0) + 1); }
+    expect([...lines].sort((a, b) => a[0] - b[0])).toEqual(table("cot", "Lines of reasoning in the 200 GSM8K reference solutions"));
+    const readers = [
+      GSM.filter((p) => firstNumber(p.solution) === p.answer).length,
+      GSM.filter((p) => lastNumber(p.solution) === p.answer).length,
+      GSM.filter((p) => readAnswer(`${p.solution}\nThe answer is ${p.answer}.`) === p.answer).length,
+    ];
+    expect(readers).toEqual(table("cot", "Reading the final answer out of the 200 reference solutions").map((r) => r[1]));
+    const steps = GSM.map((p) => checkSteps(p.solution)), flat = steps.flat();
+    expect([[GSM.reduce((s, p) => s + (p.solution.match(/=/g) ?? []).length, 0), flat.length, flat.filter((x) => x.ok).length, flat.filter((x) => !x.ok).length, steps.filter((s) => s.length).length]])
+      .toEqual(table("cot", "Checking the arithmetic in the 200 reference solutions"));
+    const fields = MODELS.flatMap((m) => {
+      const s = compareStats(m);
+      const t0 = pairs(m).filter((p) => p.sample === 0);
+      return FIELDS.map((f, j) => {
+        const r = (k: "direct" | "reasoning") => t0.filter((p) => fieldsRightOf(p[k].out, p.ticket)[j]).length;
+        return [m, f, s.fields[j]!.direct, s.fields[j]!.reasoning, s.fields[j]!.gained, s.fields[j]!.lost, `${r("direct")} → ${r("reasoning")}`];
+      });
+    });
+    expect(fields).toEqual(table("cot", "Field by field: direct vs reasoning first, the same prompt, ticket and sample (128 pairs per field)"));
+    const cost = table("cot", "Reasoning first on the 8 extraction tickets: what it cost (128 answers per model and prompt)");
+    expect(MODELS.flatMap((m) => {
+      const s = compareStats(m);
+      return [[m, "direct", Math.round(s.direct.tokens), s.direct.ms.toFixed(1)], [m, "reasoning first", Math.round(s.reasoning.tokens), s.reasoning.ms.toFixed(1)]];
+    })).toEqual(cost.map((r) => r.slice(0, 4)));
+  });
+  it("the prompts match the exercise's", () => {
+    expect(zeroShotCot("How many?")).toBe("Q: How many?\nA: Let's think step by step.");
+    expect(answerPrompt("How many?", " 2 + 3 = 5.\n")).toBe("Q: How many?\nA: Let's think step by step. 2 + 3 = 5.\nTherefore, the answer (arabic numerals) is");
+    expect([fewShot(GSM[0]!.question, GSM_EXAMPLES, false).length, fewShot(GSM[0]!.question).length]).toEqual([1744, 3100]);
+  });
+  it("the step checker's edge cases", () => {
+    expect(checkSteps("He has 5+3=8 and 8*2=16.").map((s) => s.ok)).toEqual([true, true]);
+    expect(checkSteps("so 40%*$100,000 = $40,000 and 45 + 21 + 28 = 94%").map((s) => s.ok)).toEqual([true, true]);
+    expect(checkSteps("3 x 0.1 = 0.3 but 3 * 25 = 85").map((s) => [s.text, s.ok])).toEqual([["3 x 0.1 = 0.3", true], ["3 * 25 = 85", false]]);
+    expect(checkSteps("24 feet/story * 3 stories = 72 feet")).toEqual([]);
+    expect(checkSteps("8 - 2 * 3 + 6 / 2 = 5")[0]!.ok).toBe(true);
+  });
+});
+
+describe("Module 08 lesson 6 labs", () => {
+  it("every lab view named in the lesson renders", () => {
+    const views = content.lessons.cot!.concept.flatMap((c) => (c.lab ? [c.lab.view] : []));
+    for (const v of new Set(views)) {
+      const { unmount } = open(v);
+      expect(status()).toBeInTheDocument();
+      unmount();
+    }
+  });
+  it("steps lab: problem 1, then an edited step is caught", () => {
+    open("cot-steps");
+    expect(status()).toHaveTextContent("Problem 1 (GSM8K test 89): 2 steps checked, 0 wrong; the last number is 24, the reference answer 24.");
+    const box = screen.getByRole("textbox", { name: "Reasoning" });
+    fireEvent.change(box, { target: { value: (box as HTMLTextAreaElement).value.replace("12 x 2 = 24", "12 x 2 = 26") } });
+    expect(status()).toHaveTextContent("2 steps checked, 1 wrong; the last number is 26");
+    fireEvent.click(screen.getByRole("button", { name: "Restore the reference solution" }));
+    expect(status()).toHaveTextContent("0 wrong");
+    fireEvent.change(screen.getByRole("slider", { name: "Problem" }), { target: { value: "108" } });
+    expect(status()).toHaveTextContent("Problem 109 (GSM8K test 1117): 2 steps checked, 0 wrong; the last number is 459, the reference answer 9.");
+  });
+  it("tickets lab: qwen's x1 at temperature 0, and gemma never changes", () => {
+    open("cot-tickets");
+    expect(status()).toHaveTextContent("qwen2.5-coder:1.5b, ticket x1, no system role, no examples, sample 0: direct 4 of 4 fields right, reasoning first 2 of 4.");
+    expect(screen.getByLabelText("Reasoning first")).toHaveTextContent("at home in Leeds, so they don't need help immediately");
+    fireEvent.click(screen.getByRole("radio", { name: "gemma4:12b" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Only pairs where a field changed" }));
+    expect(status()).toHaveTextContent("gemma4:12b: reasoning first changed no field in any of the 128 pairs.");
   });
 });

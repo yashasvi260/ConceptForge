@@ -25,6 +25,8 @@ export type Variant = (typeof VARIANTS)[number];
 export const ORDERS = ["original", "reversed", "shuffle1", "shuffle2", "shuffle3"] as const;
 export type OrderName = (typeof ORDERS)[number];
 export interface Run { out: string[]; pt: number[]; et: number[]; ms: number[] }
+/** A GSM8K problem: its index in the original split, the question, the worked solution and the final answer. */
+export interface Problem { index: number; question: string; solution: string; answer: number }
 
 export const M08 = raw as unknown as {
   templates: { versions: Record<string, string>; models: Record<ModelName, { repo: string; vocab: number; template_chars: number; cases: TemplateCase[] }> };
@@ -46,9 +48,11 @@ export const M08 = raw as unknown as {
   extraction: {
     ollama: string;
     task: { instruction: string; role: string; cot: string; cotSchema: string; fewShot: { text: string; answer: unknown }[]; schema: unknown; tickets: unknown[] };
-    runs: Record<ModelName, Record<string, { out: string[]; et: number[] }>>;
+    runs: Record<ModelName, Record<string, { out: string[]; et: number[]; ms: number[] }>>;
     steps: Record<ModelName, Record<string, [string, number, [string, number][]][]>>;
   };
+  /** Lesson 6: GSM8K test problems and worked training examples (text and reference answers; no model answers). */
+  gsm8k: { source: string; test: Problem[]; examples: Problem[] };
   /** Lesson 2's prompt variants (scripts/record-m08-instructions.mjs): runs keyed "<variant>/test" or "<variant>/oos". */
   instructions: {
     ollama: string;

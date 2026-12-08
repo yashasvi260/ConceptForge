@@ -1,41 +1,11 @@
-import { Link2, Split } from "lucide-react";
+import { Link2 } from "lucide-react";
 import { Panel } from "../../../components/ui";
 import { GenerationPanel } from "../../../llm/GenerationPanel";
 import { findRecording, type RecordingFile } from "../../../llm/recordings";
 import chainRec from "../data/recordings/chain.json";
-import { comboStats } from "../experiment";
-import { recordingKey, type Combo } from "../prompts";
-import { useExperiment, type ModelChoice } from "../useExperiment";
-import { LoadError, ModelPicker, StatsRow, TicketPicker } from "./shared";
+import { TicketPicker } from "./shared";
 
 const CHAIN = chainRec as RecordingFile;
-
-/** Two prompt variants side by side, with their recorded results and one ticket's answers. */
-export function CompareView({ a, b, labels, ticketId, setTicketId, model, setModel }: { a: Combo; b: Combo; labels: [string, string]; ticketId: string; setTicketId: (id: string) => void; model: ModelChoice; setModel: (m: ModelChoice) => void }) {
-  const { file, error, retry } = useExperiment(model);
-  return (
-    <Panel title={`${labels[0]} vs ${labels[1]}`} icon={<Split size={14} />}>
-      <div className="grid gap-3 md:grid-cols-2">
-        <ModelPicker value={model} onChange={setModel} />
-        <TicketPicker value={ticketId} onChange={setTicketId} />
-      </div>
-      {error && <LoadError retry={retry} />}
-      <div className="mt-3 grid gap-3 lg:grid-cols-2">
-        {[a, b].map((c, i) => {
-          const rec = file ? findRecording(file, recordingKey(c, ticketId, 0)) : undefined;
-          return (
-            <section key={i} aria-label={labels[i]} className="space-y-2">
-              <h4 className="text-sm font-semibold text-slate-100">{labels[i]}</h4>
-              <StatsRow s={file ? comboStats(file, c) : null} tokens={rec?.promptEvalCount ?? null} model={file?.model ?? ""} />
-              <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-950 p-2.5 font-mono text-[11px] text-slate-300">{rec?.output ?? "…"}</pre>
-            </section>
-          );
-        })}
-      </div>
-      <p className="mt-2 text-xs text-slate-500">All numbers come from the recorded runs of the selected model (8 tickets × 4 samples per variant).</p>
-    </Panel>
-  );
-}
 
 export function ChainView({ ticketId, setTicketId }: { ticketId: string; setTicketId: (id: string) => void }) {
   const s1 = findRecording(CHAIN, `chain:${ticketId}:1`);

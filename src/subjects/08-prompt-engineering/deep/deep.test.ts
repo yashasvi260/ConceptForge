@@ -189,6 +189,30 @@ const WRONG: [step: string, part: string, code: string][] = [
   ["structured", "p4", edited("structured", "p4", "return [(t, p / sum(q for _, q in allowed)) for t, p in allowed]", "return allowed")],
   // Every difference from the top choice counted as the schema's doing.
   ["structured", "p4", edited("structured", "p4", "if token != top[0][0] and not can_continue(text + top[0][0], schema):", "if token != top[0][0]:")],
+  // The reasoning keeps its surrounding whitespace.
+  ["cot", "p1", edited("cot", "p1", "{reasoning.strip()}", "{reasoning}")],
+  // Without cot, the solution is still shown.
+  ["cot", "p1", edited("cot", "p1", 'steps = e["solution"] + "\\n" if cot else ""', 'steps = e["solution"] + "\\n"')],
+  // Examples separated by one newline, not a blank line.
+  ["cot", "p1", edited("cot", "p1", 'return "\\n\\n".join(blocks', 'return "\\n".join(blocks')],
+  // Thousands commas left in: "1,200" can't be read.
+  ["cot", "p2", edited("cot", "p2", 'return float(s.replace("$", "").replace(",", "").rstrip("%"))', 'return float(s.replace("$", "").rstrip("%").split(",")[0])')],
+  // Negative numbers lose their sign.
+  ["cot", "p2", edited("cot", "p2", 're.findall("-?" + NUM, text)', "re.findall(NUM, text)")],
+  // No marker: the first number instead of the last.
+  ["cot", "p2", edited("cot", "p2", "return value(m.group(1)) if m else last_number(text)", "return value(m.group(1)) if m else first_number(text)")],
+  // Case-sensitive marker.
+  ["cot", "p2", edited("cot", "p2", ", flags=re.I)", ")")],
+  // x isn't multiplication.
+  ["cot", "p3", edited("cot", "p3", 're.sub("[x×]", "*", expr)', 'expr.replace("×", "*")')],
+  // % only ever as a share.
+  ["cot", "p3", edited("cot", "p3", "for pct in (True, False))", "for pct in (True,))")],
+  // Exact float comparison: 3 x 0.1 = 0.3 fails.
+  ["cot", "p3", edited("cot", "p3", "abs(calc(m.group(1), pct) - operand(m.group(2), pct)) < 1e-9 * max(1, abs(operand(m.group(2), pct)))", "calc(m.group(1), pct) == operand(m.group(2), pct)")],
+  // Lost counted as any answer wrong in b.
+  ["cot", "p4", edited("cot", "p4", '"lost": sum(x and not y for x, y in zip(a, b))', '"lost": sum(not y for y in b)')],
+  // Ratio the wrong way round.
+  ["cot", "p4", edited("cot", "p4", '"times": mb / ma', '"times": ma / mb')],
 ];
 
 describe("wrong answers fail", () => {

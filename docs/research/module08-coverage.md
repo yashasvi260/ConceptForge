@@ -1,10 +1,11 @@
 # Module 08 coverage checklist (Prompt Engineering)
 
 Status: **plan approved 2026-12-05: BANKING77 + GSM8K, small model stays qwen2.5-coder:1.5b.** 2026-12-06: owner decided **no new model recordings for lessons 3–9** (see "Without new recordings" below). Branch `m08-prompt-engineering`.
-Lessons 1 (`prompt-anatomy`) and 2 (`instructions`) done; steps 3–9 keep the old 8-ticket views until converted.
+Lessons 1–6 done; steps 7–9 keep the old 8-ticket views until converted.
 Lesson 3 (`roles`) built without new model runs (owner's decision, 2026-12-06): data from the official templates (`data/templates.json`) and the prompt tokens of lesson 2's and Module 06's runs; persona effects cited from Zheng et al. 2024, not measured.
 Lesson 4 (`few-shot`) built without new model runs: Module 06's recorded letters and few-shot runs compared query by query, and example selection computed from Module 06's MiniLM vectors (now copied into lesson.json as `m06.train` and `m06.vectors`).
 Lesson 5 (`structured`) built without new model runs: the module's original 8-ticket extraction recordings (Ollama 0.40.18, 16 prompt combinations × 8 tickets × 4 samples, token log-probabilities for sample 0), copied into lesson.json as `extraction` (outputs of every run; tokens for the 16 direct schema runs per model without a system message and 3 reasoning-field runs).
+Lesson 6 (`cot`) built without new model runs: GSM8K's reference solutions (200 test problems, written by people) for the prompts, the answer readers and the step checker; the extraction recordings' direct vs reasoning-first answers, compared in pairs (lesson.json now also carries `gsm8k` and each extraction run's `ms`, Ollama's total_duration). Effects of CoT on maths accuracy are cited (Wei et al., Kojima et al., Sprague et al.).
 
 Checked against the owner's reference book (*Hands-On Large Language Models*, ch. 6, in git-ignored `reference/`) as a
 **topic checklist only**: no text, figures, code or example data is taken from it.
@@ -150,3 +151,26 @@ Data already available:
     Tam et al. 2408.02442 (format restrictions reduce reasoning, stricter more); Geng et al. 2305.13971 (EMNLP 2023);
     Beurer-Kellner et al. 2403.06988 (subword misalignment); Ollama structured-outputs docs (format = "json" or a
     schema; also put the schema in the prompt; temperature 0).
+
+- **Lesson 6, cot** (`deep/worked/cot.py`, no model runs):
+  - GSM8K reference solutions (200 test problems): 2–8 lines (50 with 2, 67 with 3, 43 with 4). Answer readers: the
+    first number is the answer for 5, the last number for 196 (the 4 misses end on a number from the question, e.g.
+    "459 / 51 = 9 minutes for the lighthouse to blink 459 times"), the number after an added "The answer is" line for
+    200. The step checker ("numbers and + − × ÷ = number", % read as a share or as points) finds 545 of the 700 "=" signs,
+    in 169 problems, all right; the rest have units or algebra between the numbers.
+  - Extraction recordings, direct vs reasoning first (no schema, 4 prompts × 8 tickets × 4 samples = 128 pairs per
+    model): gemma4:12b 31 → 125 output tokens per answer, median 204.5 → 682.5 ms, all 512 fields right both ways.
+    qwen2.5-coder:1.5b 33 → 195 tokens (5.8×), 84.5 → 437.5 ms, fields right 417 → 367; per field, pair by pair:
+    urgent 110 → 82 (+10 −38), category 81 → 79 (+20 −22), amount 115 → 105, currency 111 → 101; 17 reasoning answers
+    went on writing after the JSON. Ticket x1 at temperature 0: direct all 4 right; reasoning first reasoned "at home in
+    Leeds, so they don't need help immediately" (urgent false) and answered transfer for fraud. All recordings had
+    thinking off (`think: false`).
+  - Few-shot CoT prompt with the 8 GSM8K training examples: 3,100 characters for problem 1, 1,744 with answers only.
+  - Sources checked against the papers' own text (PDFs from arXiv, extracted with pypdf): Wei et al. 2201.11903
+    (Table 2: PaLM 540B GSM8K 17.9 → 56.9, GPT-3 175B 15.6 → 46.9, GPT-3 350M–6.7B all lower with CoT, 1.3B 2.4 → 0.5;
+    §3.3 ablations: equation only helps little on GSM8K, dots and reasoning after the answer ≈ baseline); Kojima et al.
+    2205.11916 (text-davinci-002 GSM8K 10.4 → 40.7, MultiArith 17.7 → 78.7; two prompts, "Therefore, the answer (arabic
+    numerals) is", first-number cleansing); Sprague et al. 2409.12183 (ICLR 2025: 100+ papers, 20 datasets × 14 models,
+    gains mainly math/logic, MMLU ≈ direct unless "="); Turpin et al. 2305.04388 (answer always "(A)" bias, up to 36%
+    drop on 13 BBH tasks, explanations don't mention it); Cobbe et al. 2110.14168 (calculator annotations; calculator
+    overrides sampling at test time).
