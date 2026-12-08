@@ -3,6 +3,7 @@
 Status: **plan approved 2026-12-05: BANKING77 + GSM8K, small model stays qwen2.5-coder:1.5b.** 2026-12-06: owner decided **no new model recordings for lessons 3–9** (see "Without new recordings" below). Branch `m08-prompt-engineering`.
 Lessons 1 (`prompt-anatomy`) and 2 (`instructions`) done; steps 3–9 keep the old 8-ticket views until converted.
 Lesson 3 (`roles`) built without new model runs (owner's decision, 2026-12-06): data from the official templates (`data/templates.json`) and the prompt tokens of lesson 2's and Module 06's runs; persona effects cited from Zheng et al. 2024, not measured.
+Lesson 4 (`few-shot`) built without new model runs: Module 06's recorded letters and few-shot runs compared query by query, and example selection computed from Module 06's MiniLM vectors (now copied into lesson.json as `m06.train` and `m06.vectors`).
 
 Checked against the owner's reference book (*Hands-On Large Language Models*, ch. 6, in git-ignored `reference/`) as a
 **topic checklist only**: no text, figures, code or example data is taken from it.
@@ -112,4 +113,18 @@ Data already available:
     4 families, 2,410 questions; personas don't improve performance, effect largely random); Wallace et al. 2404.13208
     (instruction hierarchy, GPT-3.5); Greshake et al. 2302.12173 (indirect prompt injection, incl. Bing's GPT-4 chat).
   - The readability exercise was dropped (it scored replies that were never recorded).
+
+- **Lesson 4, few-shot** (`deep/worked/few-shot.py`, no model runs):
+  - Module 06's letters vs few-shot prompts (identical but for 20 examples, 2 per category in category order), query
+    by query: gemma4:12b 354 → 355 right with 36 answers changed (16 gained, 15 lost); qwen2.5-coder:1.5b 214 → 230
+    with 185 changed (61 gained, 45 lost). qwen's I (not_received) answers went 60 → 0 and J (pending_transfer, last
+    category, examples last) 25 → 150. All 1,600 answers parse as a letter.
+  - Selection by MiniLM cosine similarity over the 400 training queries: the single nearest training query has the
+    right category for 359 of 400 test queries (89.75%), above gemma's few-shot 355 and Module 06's trained MiniLM head
+    (87.75%). 4 nearest: category among them for 389, 83.8% of examples share it. Module 06's fixed 20: the most
+    similar of them is right for 269. Random k examples cover a category with probability 1 − C(360,k)/C(400,k).
+  - Effects of similar examples on model accuracy are cited, not measured: Liu et al. 2101.06804 (retrieval beats
+    random for GPT-3), Lu et al. 2104.08786 (ACL 2022, order sensitivity), Min et al. 2202.12837 (EMNLP 2022, random
+    labels barely hurt across 12 models), Zhao et al. 2102.09690 (ICML 2021, majority-label and recency bias); all
+    checked against their arXiv abstracts.
 

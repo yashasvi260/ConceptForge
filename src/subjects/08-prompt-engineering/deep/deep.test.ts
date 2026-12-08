@@ -157,6 +157,20 @@ const WRONG: [step: string, part: string, code: string][] = [
   ["roles", "p3", edited("roles", "p3", "while any(m in text for m in markers):\n        for m in markers:\n            text", "for m in markers:\n        if True:\n            text")],
   // Cleans the system message too.
   ["roles", "p3", edited("roles", "p3", 'm if m["role"] == "system" else ', "")],
+  // Dot product without normalising: long vectors win.
+  ["few-shot", "p1", edited("few-shot", "p1", "Q = queries / np.linalg.norm(queries, axis=1, keepdims=True)\n    P = pool / np.linalg.norm(pool, axis=1, keepdims=True)", "Q, P = queries, pool")],
+  // Least similar first.
+  ["few-shot", "p1", edited("few-shot", "p1", "np.argsort(-(Q @ P.T)", "np.argsort((Q @ P.T)")],
+  // A tie goes to the smallest category id, not the most similar example.
+  ["few-shot", "p2", edited("few-shot", "p2", "return next(l for l in labels if c[l] == best)", "return min(l for l in labels if c[l] == best)")],
+  // Share per query averaged over queries is fine for fixed k, but "covered" as a share instead of a count is not.
+  ["few-shot", "p2", edited("few-shot", "p2", '"covered": sum(t in ls for ls, t in zip(labels, y)),', '"covered": sum(t in ls for ls, t in zip(labels, y)) / len(y),')],
+  // With replacement.
+  ["few-shot", "p2", edited("few-shot", "p2", "return 1 - math.comb(pool - per_category, k) / math.comb(pool, k)", "return 1 - (1 - per_category / pool) ** k")],
+  // Most similar first: the nearest example ends up far from the query.
+  ["few-shot", "p3", edited("few-shot", "p3", "return picked[::-1]", "return picked")],
+  // Ignores per_category.
+  ["few-shot", "p3", edited("few-shot", "p3", "if count.get(c, 0) < per_category:", "if count.get(c, 0) < 1:")],
 ];
 
 describe("wrong answers fail", () => {

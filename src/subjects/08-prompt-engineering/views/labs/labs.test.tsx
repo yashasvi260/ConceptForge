@@ -4,6 +4,7 @@ import { OllamaProvider } from "../../../../llm/OllamaContext";
 import { Stage } from "../../Stage";
 import { cost, partCounts, partsOf, promptFor, render as renderTemplate } from "../../data/anatomy";
 import { answers, compare, guardRow, ladder, LABELS, parseLabel, right, stability } from "../../data/instructions";
+import { effect, FIXED, LETTERS, letterCounts, randomCovered, selectionStats } from "../../data/fewshot";
 import { KINDS, M08, MODELS } from "../../data/lesson";
 import { buildMessages, cleanMessages, EXAMPLES, FEW_INSTRUCTIONS, FORGE, hiddenRows, INSTRUCTIONS, MARKERS, other, parseTurns, perMessage, PLAIN, QWEN_DEFAULT_TOKENS, readBack, stripMarkers } from "../../data/roles";
 import { content } from "../../deep";
@@ -229,4 +230,51 @@ describe("Module 08 lesson 3 labs", () => {
     fireEvent.click(screen.getByRole("switch"));
     expect(status()).toHaveTextContent("qwen2.5-coder:1.5b, markers stripped: 2 messages sent, 2 turns in the rendered prompt.");
   });
+});
+
+describe("Module 08 lesson 4 data", () => {
+  it("Module 06's fixed examples are the first two training queries of each category", () => {
+    expect(FIXED).toEqual(Array.from({ length: 10 }, (_, c) => [40 * c, 40 * c + 1]).flat());
+  });
+  it("reproduces the worked tables", () => {
+    expect(MODELS.map((m) => {
+      const e = effect(m);
+      return [m, e.letters, e.fewshot, e.changed, e.gained, e.lost, e.exampleTokens];
+    })).toEqual(table("few-shot", "Twenty examples or none: Module 06's letters and few-shot prompts, query by query (400 test queries)"));
+    const g = [letterCounts("gemma4:12b", "letters"), letterCounts("gemma4:12b", "fewshot"), letterCounts("qwen2.5-coder:1.5b", "letters"), letterCounts("qwen2.5-coder:1.5b", "fewshot")];
+    expect(LETTERS.split("").map((l, i) => [l, M08.m06.labels[i], ...g.map((c) => c[i])]))
+      .toEqual(table("few-shot", "How often each letter was answered (each is right 40 times)"));
+    const row = (name: string, s: ReturnType<typeof selectionStats>) => [name, s.k, s.covered, s.same, s.distinct, s.voteRight];
+    const rnd = (k: number) => ["random (expected)", k, Math.round(4000 * randomCovered(k)) / 10, "10.0%", Math.round(1000 * randomCovered(k)) / 100, "—"];
+    expect([
+      row("Module 06's fixed set, 2 per category", selectionStats("fixed")), rnd(4), rnd(20),
+      ...[1, 4, 8, 20].map((k) => row("nearest", selectionStats("nearest", k))),
+      row("nearest of each category", selectionStats("balanced")),
+    ]).toEqual(table("few-shot", "Examples for each test query, chosen from the 400 training queries (MiniLM similarity, 400 test queries)"));
+  }, 30_000);
+});
+
+describe("Module 08 lesson 4 labs", () => {
+  it("every lab view named in the lesson renders", () => {
+    const views = content.lessons["few-shot"]!.concept.flatMap((c) => (c.lab ? [c.lab.view] : []));
+    for (const v of new Set(views)) {
+      const { unmount } = open(v);
+      expect(status()).toBeInTheDocument();
+      unmount();
+    }
+  }, 30_000);
+  it("effect lab: totals and changes for both models", () => {
+    open("fewshot-effect");
+    expect(status()).toHaveTextContent("qwen2.5-coder:1.5b: 214 right without examples, 230 with them; 185 answers changed (61 became right, 45 wrong). The examples add 438 prompt tokens.");
+    fireEvent.click(screen.getByRole("radio", { name: "gemma4:12b" }));
+    expect(status()).toHaveTextContent("gemma4:12b: 354 right without examples, 355 with them; 36 answers changed (16 became right, 15 wrong).");
+  });
+  it("select lab: nearest k, then the fixed set and one per category", () => {
+    open("fewshot-select");
+    expect(status()).toHaveTextContent("nearest k (k = 4): 4 examples per query; the query's category is among them for 389 of 400 test queries, and their majority category is right for 358.");
+    fireEvent.click(screen.getByRole("radio", { name: "Module 06's fixed 20" }));
+    expect(status()).toHaveTextContent("Module 06's fixed 20: 20 examples per query; the query's category is among them for 400 of 400 test queries, and their majority category is right for 269.");
+    fireEvent.click(screen.getByRole("radio", { name: "nearest of each category" }));
+    expect(status()).toHaveTextContent("majority category is right for 359.");
+  }, 30_000);
 });

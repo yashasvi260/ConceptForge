@@ -12,7 +12,7 @@ import { resolve } from "node:path";
 const DATA = resolve(import.meta.dirname, "../src/subjects/08-prompt-engineering/data");
 const M06 = resolve(import.meta.dirname, "../src/subjects/06-text-classification/data");
 const read = (dir, f) => JSON.parse(readFileSync(resolve(dir, f), "utf8"));
-const T = read(DATA, "templates.json"), L = read(M06, "llm.json"), B = read(M06, "banking.json");
+const T = read(DATA, "templates.json"), L = read(M06, "llm.json"), B = read(M06, "banking.json"), V = read(M06, "m06.json");
 const ids = B.labels.map((l) => l.id);
 const test = B.queries.filter((q) => q.split === "test");
 
@@ -37,11 +37,17 @@ for (const [model, m] of Object.entries(I.models)) {
   iruns[model] = {};
   for (const [key, r] of Object.entries(m.runs)) iruns[model][key] = { out: r.map((x) => x.out), pt: r.map((x) => x.pt), et: r.map((x) => x.et), ms: r.map((x) => x.ms) };
 }
+// Lesson 4: Module 06's 400 training queries (the pool examples are chosen from) and the MiniLM vectors of the
+// training and test queries, as Module 06 stored them (int8 × scale; its rows 0–399 train, 600–999 test).
+if (JSON.stringify(V.texts.test) !== JSON.stringify(test.map((q) => q.text))) throw new Error("m06.json test order differs");
+const raw = Buffer.from(V.vectors.int8_b64, "base64"), dim = V.vectors.dim;
+const vectors = { model: V.vectors.model, dim, scale: V.vectors.scale, rows: "train 0–399, test 400–799",
+  int8_b64: Buffer.concat([raw.subarray(0, 400 * dim), raw.subarray(600 * dim, 1000 * dim)]).toString("base64") };
 const out = {
   templates: { versions: T.versions, models: T.models },
   anatomy, samples,
   // Module 06's classification prompts, sent to Ollama as one user message each, and what came back
-  m06: { ollama: L.ollama, prompts: L.prompts, labels: ids, descriptions: B.labels.map((l) => l.description), test: { texts: test.map((q) => q.text), y: test.map((q) => ids.indexOf(q.label)) }, runs },
+  m06: { ollama: L.ollama, prompts: L.prompts, labels: ids, descriptions: B.labels.map((l) => l.description), test: { texts: test.map((q) => q.text), y: test.map((q) => ids.indexOf(q.label)) }, train: { texts: V.texts.train, y: V.y.train }, vectors, runs },
   instructions: { ollama: I.ollama, options: I.options, prompts: I.prompts, orders: I.orders, oos: { texts: I.oos.map((q) => q.text), intents: I.oos.map((q) => q.intent) }, runs: iruns },
 };
 writeFileSync(resolve(DATA, "lesson.json"), JSON.stringify(out));

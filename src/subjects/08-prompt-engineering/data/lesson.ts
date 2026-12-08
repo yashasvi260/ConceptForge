@@ -36,6 +36,10 @@ export const M08 = raw as unknown as {
     labels: string[];
     descriptions: string[];
     test: { texts: string[]; y: number[] };
+    /** The 400 training queries (40 per category), the pool few-shot examples come from. */
+    train: { texts: string[]; y: number[] };
+    /** MiniLM vectors of the training then the test queries (int8 × scale). */
+    vectors: { model: string; dim: number; scale: number; rows: string; int8_b64: string };
     runs: Record<ModelName, Record<PromptKind, Run>>;
   };
   /** Lesson 2's prompt variants (scripts/record-m08-instructions.mjs): runs keyed "<variant>/test" or "<variant>/oos". */
