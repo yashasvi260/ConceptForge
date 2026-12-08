@@ -4,6 +4,7 @@ Status: **plan approved 2026-12-05: BANKING77 + GSM8K, small model stays qwen2.5
 Lessons 1 (`prompt-anatomy`) and 2 (`instructions`) done; steps 3–9 keep the old 8-ticket views until converted.
 Lesson 3 (`roles`) built without new model runs (owner's decision, 2026-12-06): data from the official templates (`data/templates.json`) and the prompt tokens of lesson 2's and Module 06's runs; persona effects cited from Zheng et al. 2024, not measured.
 Lesson 4 (`few-shot`) built without new model runs: Module 06's recorded letters and few-shot runs compared query by query, and example selection computed from Module 06's MiniLM vectors (now copied into lesson.json as `m06.train` and `m06.vectors`).
+Lesson 5 (`structured`) built without new model runs: the module's original 8-ticket extraction recordings (Ollama 0.40.18, 16 prompt combinations × 8 tickets × 4 samples, token log-probabilities for sample 0), copied into lesson.json as `extraction` (outputs of every run; tokens for the 16 direct schema runs per model without a system message and 3 reasoning-field runs).
 
 Checked against the owner's reference book (*Hands-On Large Language Models*, ch. 6, in git-ignored `reference/`) as a
 **topic checklist only**: no text, figures, code or example data is taken from it.
@@ -128,3 +129,24 @@ Data already available:
     labels barely hurt across 12 models), Zhao et al. 2102.09690 (ICML 2021, majority-label and recency bias); all
     checked against their arXiv abstracts.
 
+- **Lesson 5, structured** (`deep/worked/structured.py`, no model runs; data: the module's original extraction
+  recordings, Ollama 0.40.18):
+  - Without the schema, 128 direct answers per model: `json.loads` reads gemma 30 / qwen 31 (gemma fenced all 64
+    without examples and 34 of 64 with bare-JSON examples); fence removal gemma 128 / qwen 123; last {…} block 128 / 128.
+    Reasoning-first answers: only the last-block reader finds them (gemma 128, qwen 127). Schema fit: gemma 256/256;
+    qwen 232/256 (amount as string 13, category off the list 10, one `//` comment).
+  - With the schema, all 512 answers parse as written, fit it, and have keys in the schema's order.
+  - The recorded log-probabilities are the model's own, before the mask (the written token can have p < 0.001). All
+    35 temperature-0 runs with token data began with an override (gemma: ``` at p = 1.000 → `{`); 6 later overrides,
+    all qwen: x7 payment 0.300 (not an enum value) → loan 0.297 (right; without the schema the same prompt answered
+    loan directly); reasoning key forced first (model wanted category, 0.98–0.99); x3 reasoning closed by its own quote
+    mark at "The category is \"" (wanted "fra", 0.462), then answered account (gold card; unconstrained: card); x5
+    null for category ruled out. The exercise's prefix test agrees with Ollama on every recorded token except one
+    newline Ollama refused after `"currency": null` (x3, token 79).
+  - Valid is not right: qwen fields right 113 → 115 of 128 at temperature 0 (417 → 445 of 512 over all samples),
+    reasoning-first 96 → 105; gemma 128 in all four groups. The x3 schema run (with examples) invented currency USD.
+    qwen reasoning shortened from 195 to 99 output tokens per answer with the schema.
+  - Sources checked against their abstracts / pages: Willard & Louf 2307.09702 (FSM-guided generation, Outlines);
+    Tam et al. 2408.02442 (format restrictions reduce reasoning, stricter more); Geng et al. 2305.13971 (EMNLP 2023);
+    Beurer-Kellner et al. 2403.06988 (subword misalignment); Ollama structured-outputs docs (format = "json" or a
+    schema; also put the schema in the prompt; temperature 0).

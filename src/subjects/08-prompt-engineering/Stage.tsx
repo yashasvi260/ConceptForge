@@ -8,6 +8,7 @@ import { CostLab, PartsLab, TemplateLab } from "./views/labs/AnatomyLabs";
 import { GuardLab, OrderLab, SpecificLab } from "./views/labs/InstructionsLabs";
 import { ForgedLab, TurnsLab } from "./views/labs/RolesLabs";
 import { EffectLab, SelectLab } from "./views/labs/FewShotLabs";
+import { MaskLab, ReadLab } from "./views/labs/StructuredLabs";
 
 /** Concept labs of the deep lessons: recorded results. */
 const LABS: Record<string, () => React.JSX.Element> = {
@@ -15,6 +16,7 @@ const LABS: Record<string, () => React.JSX.Element> = {
   "instructions-specific": SpecificLab, "instructions-order": OrderLab, "instructions-guard": GuardLab,
   "roles-turns": TurnsLab, "roles-forged": ForgedLab,
   "fewshot-effect": EffectLab, "fewshot-select": SelectLab,
+  "structured-read": ReadLab, "structured-mask": MaskLab,
 };
 
 const OFF: Combo = { role: false, fewShot: false, cot: false, schema: false };
@@ -28,8 +30,6 @@ export function Stage({ step }: StageProps) {
   switch (step.view) {
     case "cot":
       return <CompareView a={OFF} b={{ ...OFF, cot: true }} labels={["Direct answer", "Chain-of-thought"]} {...t} />;
-    case "schema":
-      return <CompareView a={OFF} b={{ ...OFF, schema: true }} labels={["Format in words", "JSON schema enforced"]} {...t} />;
     case "inspector":
       return <InspectorView combo={OFF} {...t} />;
     case "chain":

@@ -43,11 +43,36 @@ if (JSON.stringify(V.texts.test) !== JSON.stringify(test.map((q) => q.text))) th
 const raw = Buffer.from(V.vectors.int8_b64, "base64"), dim = V.vectors.dim;
 const vectors = { model: V.vectors.model, dim, scale: V.vectors.scale, rows: "train 0–399, test 400–799",
   int8_b64: Buffer.concat([raw.subarray(0, 400 * dim), raw.subarray(600 * dim, 1000 * dim)]).toString("base64") };
+// Lesson 5: the 8-ticket extraction recordings (16 prompt combinations × 8 tickets × 4 samples per model, Ollama
+// 0.40.18; sample 0 at temperature 0 with token log-probabilities, samples 1–3 at 0.8). Outputs and output-token
+// counts for every run; tokens only for the temperature-0 runs of the two direct schema combinations without a system
+// message (role on repeats them), and of three reasoning-field runs: qwen's x3 and x5, where the schema cut into its
+// answer, and gemma's x3 for contrast. Log-probabilities are as recorded: the model's own, before the schema's mask.
+const task = read(DATA, "task.json");
+const extraction = { ollama: null, task, runs: {}, steps: {} };
+const STEP_COMBOS = ["r0f0c0s1", "r0f1c0s1"];
+const STEP_COT = { "gemma4:12b": ["x3"], "qwen2.5-coder:1.5b": ["x3", "x5"] };
+for (const f of ["experiment.json", "experiment-small.json"]) {
+  const E = read(resolve(DATA, "recordings"), f);
+  extraction.ollama ??= E.ollamaVersion;
+  if (E.ollamaVersion !== extraction.ollama) throw new Error("Ollama versions differ");
+  const runs = (extraction.runs[E.model] = {}), st = (extraction.steps[E.model] = {});
+  for (const r of E.items) {
+    const [combo, ticket, sample] = r.key.split(":");
+    const t = task.tickets.findIndex((x) => x.id === ticket), s = Number(sample.slice(1));
+    runs[combo] ??= { out: [], et: [] };
+    runs[combo].out[t * 4 + s] = r.output;
+    runs[combo].et[t * 4 + s] = r.evalCount;
+    if (s === 0 && (STEP_COMBOS.includes(combo) || (combo === "r0f0c1s1" && STEP_COT[E.model].includes(ticket)))) st[`${combo}:${ticket}`] = r.tokens.map((x) => [x.token, x.logprob, x.top.map((y) => [y.token, y.logprob])]);
+  }
+  for (const [c, r] of Object.entries(runs)) if (r.out.length !== 32 || r.out.includes(undefined)) throw new Error(`incomplete ${E.model} ${c}`);
+}
 const out = {
   templates: { versions: T.versions, models: T.models },
   anatomy, samples,
   // Module 06's classification prompts, sent to Ollama as one user message each, and what came back
   m06: { ollama: L.ollama, prompts: L.prompts, labels: ids, descriptions: B.labels.map((l) => l.description), test: { texts: test.map((q) => q.text), y: test.map((q) => ids.indexOf(q.label)) }, train: { texts: V.texts.train, y: V.y.train }, vectors, runs },
+  extraction,
   instructions: { ollama: I.ollama, options: I.options, prompts: I.prompts, orders: I.orders, oos: { texts: I.oos.map((q) => q.text), intents: I.oos.map((q) => q.intent) }, runs: iruns },
 };
 writeFileSync(resolve(DATA, "lesson.json"), JSON.stringify(out));

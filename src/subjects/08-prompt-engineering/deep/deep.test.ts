@@ -171,6 +171,24 @@ const WRONG: [step: string, part: string, code: string][] = [
   ["few-shot", "p3", edited("few-shot", "p3", "return picked[::-1]", "return picked")],
   // Ignores per_category.
   ["few-shot", "p3", edited("few-shot", "p3", "if count.get(c, 0) < per_category:", "if count.get(c, 0) < 1:")],
+  // No fence step: fenced answers are only found as the last block.
+  ["structured", "p1", edited("structured", "p1", 're.sub(r"\\s*```$", "", re.sub(r"^```(?:json)?\\s*", "", output.strip(), flags=re.I))', "output.strip()")],
+  // The first block instead of the last: a reasoning answer's example JSON wins.
+  ["structured", "p1", edited("structured", "p1", 'end, depth = output.rfind("}"), 0', 'end, depth = output.find("}"), 0')],
+  // isinstance: True passes as a number.
+  ["structured", "p2", edited("structured", "p2", "return type(x) in (int, float)", "return isinstance(x, (int, float))")],
+  // Ignores enum: "payment" passes.
+  ["structured", "p2", edited("structured", "p2", 'if "enum" in schema and x not in schema["enum"]:', "if False:")],
+  // Missing keys go unreported.
+  ["structured", "p2", edited("structured", "p2", 'found += [f"{path}: {k} is missing" for k in schema.get("required", []) if k not in x]', "pass")],
+  // No whitespace between parts: pretty-printed JSON is rejected.
+  ["structured", "p3", edited("structured", "p3", 's = s.lstrip(" \\t\\n")', "s = s")],
+  // A lone minus sign can't start a number.
+  ["structured", "p3", edited("structured", "p3", 'alts.append((r"-|-?\\d+(\\.\\d*)?", r"-?\\d+(\\.\\d+)?"))', 'alts.append((r"-?\\d+(\\.\\d*)?", r"-?\\d+(\\.\\d+)?"))')],
+  // Allowed probabilities not renormalised.
+  ["structured", "p4", edited("structured", "p4", "return [(t, p / sum(q for _, q in allowed)) for t, p in allowed]", "return allowed")],
+  // Every difference from the top choice counted as the schema's doing.
+  ["structured", "p4", edited("structured", "p4", "if token != top[0][0] and not can_continue(text + top[0][0], schema):", "if token != top[0][0]:")],
 ];
 
 describe("wrong answers fail", () => {

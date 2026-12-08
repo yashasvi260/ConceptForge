@@ -42,6 +42,13 @@ export const M08 = raw as unknown as {
     vectors: { model: string; dim: number; scale: number; rows: string; int8_b64: string };
     runs: Record<ModelName, Record<PromptKind, Run>>;
   };
+  /** Lesson 5: the 8-ticket extraction recordings (16 combinations × 8 tickets × 4 samples); tokens for some sample-0 runs. */
+  extraction: {
+    ollama: string;
+    task: { instruction: string; role: string; cot: string; cotSchema: string; fewShot: { text: string; answer: unknown }[]; schema: unknown; tickets: unknown[] };
+    runs: Record<ModelName, Record<string, { out: string[]; et: number[] }>>;
+    steps: Record<ModelName, Record<string, [string, number, [string, number][]][]>>;
+  };
   /** Lesson 2's prompt variants (scripts/record-m08-instructions.mjs): runs keyed "<variant>/test" or "<variant>/oos". */
   instructions: {
     ollama: string;

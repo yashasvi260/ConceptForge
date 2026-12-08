@@ -4,6 +4,7 @@ import { OllamaProvider } from "../../../../llm/OllamaContext";
 import { Stage } from "../../Stage";
 import { cost, partCounts, partsOf, promptFor, render as renderTemplate } from "../../data/anatomy";
 import { answers, compare, guardRow, ladder, LABELS, parseLabel, right, stability } from "../../data/instructions";
+import { answers as xAnswers, canContinue, GROUPS, groupStats, mask, overrides, problems, readJson, stepRuns, X } from "../../data/structured";
 import { effect, FIXED, LETTERS, letterCounts, randomCovered, selectionStats } from "../../data/fewshot";
 import { KINDS, M08, MODELS } from "../../data/lesson";
 import { buildMessages, cleanMessages, EXAMPLES, FEW_INSTRUCTIONS, FORGE, hiddenRows, INSTRUCTIONS, MARKERS, other, parseTurns, perMessage, PLAIN, QWEN_DEFAULT_TOKENS, readBack, stripMarkers } from "../../data/roles";
@@ -277,4 +278,66 @@ describe("Module 08 lesson 4 labs", () => {
     fireEvent.click(screen.getByRole("radio", { name: "nearest of each category" }));
     expect(status()).toHaveTextContent("majority category is right for 359.");
   }, 30_000);
+});
+
+describe("Module 08 lesson 5 data", () => {
+  it("reproduces the worked tables", () => {
+    expect(MODELS.flatMap((m) => GROUPS.map((g) => {
+      const s = groupStats(m, g.id);
+      return [m, g.label, s.n, s.asWritten, s.afterFence, s.found, s.valid];
+    }))).toEqual(table("structured", "Reading 128 answers per prompt group, without and with the schema (16 prompts × 8 tickets × 4 samples per model)"));
+    expect(MODELS.flatMap((m) => GROUPS.map((g) => {
+      const s = groupStats(m, g.id);
+      return [m, g.label, s.right0, s.rightAll, s.tokens];
+    }))).toEqual(table("structured", "Valid is not right: fields matching the ticket's answer (8 tickets × 4 fields per prompt)"));
+    const broke = (["c0s0", "c1s0"] as const).map((g) => xAnswers("qwen2.5-coder:1.5b", g).filter((a) => problems(readJson(a.out).value).length).length);
+    expect(broke).toEqual([8, 16]);
+  });
+  it("the schema test accepts every recorded token and finds 41 overrides", () => {
+    let n = 0;
+    for (const m of MODELS) for (const k of stepRuns(m)) n += overrides(m, k).length;
+    expect(n).toBe(41);
+    const later = table("structured", "Overrides after the first token, with the model's own probabilities");
+    expect(later.length).toBe(7); // 6 overrides and the newline Ollama refused (token 79), which JSON allows
+    expect(overrides("qwen2.5-coder:1.5b", "r0f0c1s1:x3").map((i) => i + 1)).toEqual([1, 4, 63, 65]);
+    expect(canContinue('{"category": "payment"')).toBe(false);
+    expect(canContinue('{"category":"loan","amount":-')).toBe(true);
+  });
+  it("mask: qwen's x7 category", () => {
+    const st = X.steps["qwen2.5-coder:1.5b"]["r0f1c0s1:x7"]!;
+    const m = mask(st.slice(0, 3).map((s) => s[0]).join(""), st[3]![2]);
+    expect(m.filter((r) => r.allowed).map((r) => [r.token, Math.round(r.renormalised * 1000) / 1000])).toEqual([["loan", 0.533], ["account", 0.343], ["transfer", 0.124]]);
+  });
+});
+
+describe("Module 08 lesson 5 labs", () => {
+  it("every lab view named in the lesson renders", () => {
+    const views = content.lessons.structured!.concept.flatMap((c) => (c.lab ? [c.lab.view] : []));
+    for (const v of new Set(views)) {
+      const { unmount } = open(v);
+      expect(status()).toBeInTheDocument();
+      unmount();
+    }
+  });
+  it("read lab: counts per group, and the broken answers", () => {
+    open("structured-read");
+    expect(status()).toHaveTextContent("qwen2.5-coder:1.5b, direct: JSON found in 128 of 128 answers (31 as written), 120 fit the schema; 113 of 128 fields right at temperature 0, 417 of 512 over all samples.");
+    fireEvent.click(screen.getByRole("radio", { name: "reasoning first" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Only answers that break the schema" }));
+    expect(screen.getByText(/Breaks the schema: \$\.amount: "300" is not number or null/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "gemma4:12b" }));
+    expect(status()).toHaveTextContent("gemma4:12b, reasoning first: JSON found in 128 of 128 answers (0 as written), 128 fit the schema");
+  });
+  it("mask lab: qwen's x7 opens at its first override; next override is the category", () => {
+    open("structured-mask");
+    expect(status()).toHaveTextContent('token 1: the schema ruled out the model\'s choice "```" and "{\\"" was written instead.');
+    fireEvent.click(screen.getByRole("button", { name: "Next override" }));
+    expect(status()).toHaveTextContent('token 4: the schema ruled out the model\'s choice "payment" and "loan" was written instead.');
+    fireEvent.click(screen.getByRole("radio", { name: "gemma4:12b" }));
+    expect(status()).toHaveTextContent("gemma4:12b, direct, 2 examples, ticket x7, token 1: the schema ruled out");
+    fireEvent.click(screen.getByRole("radio", { name: "qwen2.5-coder:1.5b" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Recorded run (temperature 0)" }), { target: { value: "r0f0c1s1:x3" } });
+    fireEvent.change(screen.getByRole("slider", { name: /Token/ }), { target: { value: "78" } });
+    expect(status()).toHaveTextContent('token 79: Ollama wrote "," instead of the model\'s choice "\\n", which this schema test allows');
+  });
 });
