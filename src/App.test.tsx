@@ -16,12 +16,14 @@ const onCourse = () => screen.queryByRole("heading", { level: 1, name: "LLM Mast
 const openFirst = () => {
   window.location.hash = `#/${first.id}/1`;
 };
-/** A module with steps that still use the split layout (Auto-Play and key takeaway live there), and its first such step. */
-const plain = SUBJECTS.find((s) => s.steps.some((st) => !st.deep))!;
-const plainStart = plain.steps.findIndex((st) => !st.deep) + 1;
-const plainCounter = (i: number) => new RegExp(`Step ${i} / ${plain.steps.length}`);
+/** A module with two steps in a row that still use the split layout (Auto-Play and key takeaway live there), and the
+ *  first of them: Auto-Play stops on a deep step. None once every step is deep, and the tests that need one skip. */
+const playable = (steps: (typeof first)["steps"], i: number) => !steps[i]!.deep && i + 1 < steps.length && !steps[i + 1]!.deep;
+const plain = SUBJECTS.find((s) => s.steps.some((_, i) => playable(s.steps, i)));
+const plainStart = plain ? plain.steps.findIndex((_, i) => playable(plain.steps, i)) + 1 : 0;
+const plainCounter = (i: number) => new RegExp(`Step ${i} / ${plain!.steps.length}`);
 const openPlain = () => {
-  window.location.hash = `#/${plain.id}/${plainStart}`;
+  window.location.hash = `#/${plain!.id}/${plainStart}`;
 };
 
 describe("App shell: course overview", () => {
@@ -73,7 +75,7 @@ describe("App shell: course overview", () => {
     expect(JSON.parse(window.localStorage.getItem(PROGRESS_KEY) ?? "{}")[first.id]).toBeUndefined();
   });
 
-  it("going home stops auto-play", () => {
+  it.skipIf(!plain)("going home stops auto-play", () => {
     vi.useFakeTimers();
     try {
       openPlain();
@@ -84,7 +86,7 @@ describe("App shell: course overview", () => {
       act(() => {
         vi.advanceTimersByTime(AUTOPLAY_MS * 2 + 10);
       });
-      fireEvent.click(screen.getByRole("button", { name: new RegExp(`^Module ${String(plain.moduleNumber).padStart(2, "0")}.*${plain.title}`) }));
+      fireEvent.click(screen.getByRole("button", { name: new RegExp(`^Module ${String(plain!.moduleNumber).padStart(2, "0")}.*${plain!.title}`) }));
       expect(screen.getByText(plainCounter(plainStart))).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Start auto-play" })).toBeInTheDocument();
     } finally {
@@ -167,7 +169,7 @@ describe("App shell: module player", () => {
     expect(screen.getByText(counter(1))).toBeInTheDocument();
   });
 
-  it.skipIf(total < 3)("Space toggles auto-play, which advances on a timer", () => {
+  it.skipIf(total < 3 || !plain)("Space toggles auto-play, which advances on a timer, and it stops on the last step", () => {
     vi.useFakeTimers();
     try {
       openPlain();
@@ -178,7 +180,7 @@ describe("App shell: module player", () => {
         vi.advanceTimersByTime(AUTOPLAY_MS + 10);
       });
       expect(screen.getByText(plainCounter(plainStart + 1))).toBeInTheDocument();
-      fireEvent.keyDown(window, { key: " ", code: "Space" });
+      if (plainStart + 1 < plain!.steps.length) fireEvent.keyDown(window, { key: " ", code: "Space" });
       expect(screen.getByRole("button", { name: "Start auto-play" })).toBeInTheDocument();
     } finally {
       vi.useRealTimers();
@@ -246,12 +248,12 @@ describe("App shell: module player", () => {
     expect(onCourse()).toBeInTheDocument();
   });
 
-  it("shows the step's key takeaway when it has one", () => {
-    const withTakeaway = plain.steps.findIndex((s) => !s.deep && s.keyTakeaway);
+  it.skipIf(!plain)("shows the step's key takeaway when it has one", () => {
+    const withTakeaway = plain!.steps.findIndex((s) => !s.deep && s.keyTakeaway);
     if (withTakeaway < 0) return;
-    window.location.hash = `#/${plain.id}/${withTakeaway + 1}`;
+    window.location.hash = `#/${plain!.id}/${withTakeaway + 1}`;
     render(<App />);
-    expect(screen.getByRole("note", { name: "Key takeaway" })).toHaveTextContent(plain.steps[withTakeaway]!.keyTakeaway!.replace(/`/g, ""));
+    expect(screen.getByRole("note", { name: "Key takeaway" })).toHaveTextContent(plain!.steps[withTakeaway]!.keyTakeaway!.replace(/`/g, ""));
   });
 });
 

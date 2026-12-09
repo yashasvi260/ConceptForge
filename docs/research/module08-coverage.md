@@ -1,11 +1,12 @@
 # Module 08 coverage checklist (Prompt Engineering)
 
 Status: **plan approved 2026-12-05: BANKING77 + GSM8K, small model stays qwen2.5-coder:1.5b.** 2026-12-06: owner decided **no new model recordings for lessons 3–9** (see "Without new recordings" below). Branch `m08-prompt-engineering`.
-Lessons 1–6 done; steps 7–9 keep the old 8-ticket views until converted.
+Lessons 1–7 done; steps 8–9 keep the old 8-ticket views until converted.
 Lesson 3 (`roles`) built without new model runs (owner's decision, 2026-12-06): data from the official templates (`data/templates.json`) and the prompt tokens of lesson 2's and Module 06's runs; persona effects cited from Zheng et al. 2024, not measured.
 Lesson 4 (`few-shot`) built without new model runs: Module 06's recorded letters and few-shot runs compared query by query, and example selection computed from Module 06's MiniLM vectors (now copied into lesson.json as `m06.train` and `m06.vectors`).
 Lesson 5 (`structured`) built without new model runs: the module's original 8-ticket extraction recordings (Ollama 0.40.18, 16 prompt combinations × 8 tickets × 4 samples, token log-probabilities for sample 0), copied into lesson.json as `extraction` (outputs of every run; tokens for the 16 direct schema runs per model without a system message and 3 reasoning-field runs).
 Lesson 6 (`cot`) built without new model runs: GSM8K's reference solutions (200 test problems, written by people) for the prompts, the answer readers and the step checker; the extraction recordings' direct vs reasoning-first answers, compared in pairs (lesson.json now also carries `gsm8k` and each extraction run's `ms`, Ollama's total_duration). Effects of CoT on maths accuracy are cited (Wei et al., Kojima et al., Sprague et al.).
+Lesson 7 (`self-consistency`) built without new model runs: the extraction recordings' temperature-0 answer and three samples at 0.8 per prompt and ticket, voted field by field; agreement between samples and the token probability of each value compared as confidence signals (lesson.json now also carries every temperature-0 run's tokens as `extraction.lp`: lengths and log-probabilities). The vote's effect on GSM8K is cited (Wang et al.); the binomial majority curve is computed. Replaces the old probability inspector (BuilderViews.tsx, probs.ts removed).
 
 Checked against the owner's reference book (*Hands-On Large Language Models*, ch. 6, in git-ignored `reference/`) as a
 **topic checklist only**: no text, figures, code or example data is taken from it.
@@ -174,3 +175,28 @@ Data already available:
     gains mainly math/logic, MMLU ≈ direct unless "="); Turpin et al. 2305.04388 (answer always "(A)" bias, up to 36%
     drop on 13 BBH tasks, explanations don't mention it); Cobbe et al. 2110.14168 (calculator annotations; calculator
     overrides sampling at test time).
+
+- **Lesson 7, self-consistency** (`deep/worked/self-consistency.py`, no model runs; data: the extraction recordings,
+  16 prompts × 8 tickets, sample 0 at temperature 0 with token log-probabilities, samples 1–3 at 0.8):
+  - Field by field (128 per field): gemma4:12b right on every field at temperature 0, in every sample and in the vote;
+    all three samples agree with temperature 0 on all 512 fields. qwen2.5-coder:1.5b, temperature 0 / one sample at
+    0.8 (mean) / vote of the 3 samples: category 86 / 76.7 / 87, amount 122 / 114.3 / 124, currency 116 / 109.3 / 117,
+    urgent 105 / 100.3 / 112; total 429 / 400.3 / 440. The vote fixed 33 fields and broke 22 (x8 urgent fixed; x7
+    category loan → account broken; x5 currency: two samples wrote the string "null" and outvoted null). Rules: answers
+    read with lesson 5's reader; unreadable answers don't vote; null is a value; currency upper-cased; a tie goes to the
+    value seen first (x1 reasoning first: fraud vs account, fraud first and right).
+  - Agreement (samples of 3 giving the temperature-0 value) on qwen's 512 fields: 0 → 3 of 30 right, 1 → 30 of 53,
+    2 → 107 of 134, 3 → 289 of 295. Value probability (product of the probabilities of the tokens overlapping the
+    value; 726 of 1,024 values start inside a token, e.g. ` "fraud`): x1 reasoning first "transfer" 0.9991, urgent false
+    0.9576, both wrong, no sample agreeing. 35 wrong fields have probability > 0.9, all from reasoning-first prompts.
+    AUC (right above wrong, ties half): agreement 0.874, probability 0.718 (unreadable temperature-0 answers score
+    −1 and agree with nothing). Reviewing 217 fields (those not unanimous): 77 of 83 errors by agreement, 52 by lowest
+    probability.
+  - Binomial majority (a tie counts half): p 0.7 → 0.784 (k 3), 0.901 (9), 0.996 (40); p 0.4 → 0.352, 0.267, 0.102;
+    17 answers to reach 95% at p 0.7, 41 to reach 90% at 0.6.
+  - Sources checked against the papers' own text: Wang et al. 2203.11171 (ICLR 2023; Table 2: PaLM-540B GSM8K
+    56.5 → 74.4, code-davinci-002 60.1 → 78.0, 40 paths, PaLM T = 0.7, top-k 40; Table 1: majority vote 74.4 vs
+    normalised weighted sum 74.1; "5 or 10" paths suggested, performance "saturates quickly"; consistency highly
+    correlated with accuracy, Figure 5); Manakul et al. 2303.08896 (SelfCheckGPT: sampled responses diverge on
+    hallucinated facts, black-box, compared with grey-box probability methods); Chen et al. 2311.17311 (Universal
+    Self-Consistency: an LLM selects the most consistent answer, for free-form outputs).

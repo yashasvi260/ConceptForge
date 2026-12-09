@@ -213,6 +213,30 @@ const WRONG: [step: string, part: string, code: string][] = [
   ["cot", "p4", edited("cot", "p4", '"lost": sum(x and not y for x, y in zip(a, b))', '"lost": sum(not y for y in b)')],
   // Ratio the wrong way round.
   ["cot", "p4", edited("cot", "p4", '"times": mb / ma', '"times": ma / mb')],
+  // Currency codes compared as written: "gbp" and "GBP" vote apart.
+  ["self-consistency", "p1", edited("self-consistency", "p1", 'x["currency"].upper() if x["currency"] else None', 'x["currency"]')],
+  // An unreadable answer votes for None, which looks like "no amount".
+  ["self-consistency", "p1", edited("self-consistency", "p1", "return [a[j] for a in answers if a is not None]", "return [a[j] if a else None for a in answers]")],
+  // A null amount isn't counted as a vote.
+  ["self-consistency", "p1", edited("self-consistency", "p1", "return [a[j] for a in answers if a is not None]", "return [a[j] for a in answers if a is not None and a[j] is not None]")],
+  // Ties broken alphabetically instead of by the value seen first.
+  ["self-consistency", "p1", edited("self-consistency", "p1", "collections.Counter(values).most_common(1)[0][0]", "max(sorted(set(values), key=str), key=values.count)")],
+  // A tie counted as a win.
+  ["self-consistency", "p2", edited("self-consistency", "p2", "w if 2 * r > k else w / 2 if 2 * r == k else 0", "w if 2 * r >= k else 0")],
+  // A tie counted as a loss.
+  ["self-consistency", "p2", edited("self-consistency", "p2", "w if 2 * r > k else w / 2 if 2 * r == k else 0", "w if 2 * r > k else 0")],
+  // The first "category": instead of the last (reasoning can mention the key before the answer).
+  ["self-consistency", "p3", edited("self-consistency", "p3", "VALUE.match(out, keys[-1].end())", "VALUE.match(out, keys[0].end())")],
+  // Only tokens that start inside the value: misses ' "fraud'.
+  ["self-consistency", "p3", edited("self-consistency", "p3", "if pos < end and pos + n > start:", "if start <= pos < end:")],
+  // A token that ends where the value starts counted as part of it.
+  ["self-consistency", "p3", edited("self-consistency", "p3", "if pos < end and pos + n > start:", "if pos < end and pos + n >= start:")],
+  // Unreadable samples agree with an unreadable temperature-0 answer.
+  ["self-consistency", "p4", edited("self-consistency", "p4", "return 0 if greedy is None else", "return sum(s is None for s in samples) if greedy is None else")],
+  // A tie counted as right scoring higher.
+  ["self-consistency", "p4", edited("self-consistency", "p4", "(r > w) + (r == w) / 2", "(r >= w)")],
+  // Most confident sent to review first.
+  ["self-consistency", "p4", edited("self-consistency", "p4", "key=lambda i: scores[i])", "key=lambda i: -scores[i])")],
 ];
 
 describe("wrong answers fail", () => {

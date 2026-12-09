@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import subject from ".";
 import type { RecordingFile } from "../../llm/recordings";
@@ -38,15 +38,6 @@ describe("Module 08 content", () => {
 });
 
 describe("Module 06 views", () => {
-  it("probability inspector lists alternatives for a clicked token", async () => {
-    renderStep("inspector");
-    const chips = await screen.findAllByTestId("token-chip");
-    fireEvent.click(chips[Math.min(3, chips.length - 1)]!);
-    const panel = screen.getByRole("region", { name: "Token alternatives" });
-    expect(within(panel).getAllByTestId("alternative").length).toBeGreaterThan(0);
-    expect(panel).toHaveTextContent(/%/);
-  });
-
   it("chain step shows both recorded steps", async () => {
     renderStep("chain");
     expect(await screen.findByRole("region", { name: "Step 1: extract" })).toBeInTheDocument();

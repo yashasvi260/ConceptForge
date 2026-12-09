@@ -38,12 +38,12 @@ export const challenges: ChallengeItem[] = [
     relatedStepId: "cot",
   },
   {
-    id: "logprob-hesitation",
-    prompt: "In the probability inspector, the amount token has only 55% probability. What does that suggest?",
-    options: ["The answer is definitely wrong", "The model was unsure at that point; worth checking or routing to review", "The tokenizer failed", "Temperature was too high"],
+    id: "agreement-review",
+    prompt: "qwen2.5-coder:1.5b filed ticket x1 under transfer with token probability 0.999, but none of its three samples at temperature 0.8 agreed. What should happen to that answer?",
+    options: ["Accept it: 0.999 means it is right", "Send it to review: the samples disagree, and a token's probability only says the model was sure of that token given the text before it", "Raise the temperature and ask once more", "Average the probabilities of the four answers"],
     correctIndex: 1,
-    hint: "Low probability = the model saw strong alternatives.",
-    explanation: "A low-probability token marks hesitation. It doesn't prove an error, but it's a cheap signal for human review.",
+    hint: "Which signal caught more of qwen's wrong fields?",
+    explanation: "Reviewing the 217 fields with the least agreement catches 77 of qwen's 83 wrong fields; the 217 with the lowest token probability catch 52. Ticket x1 is wrong (it's fraud).",
     relatedStepId: "self-consistency",
   },
   {

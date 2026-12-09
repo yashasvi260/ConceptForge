@@ -50,6 +50,8 @@ export const M08 = raw as unknown as {
     task: { instruction: string; role: string; cot: string; cotSchema: string; fewShot: { text: string; answer: unknown }[]; schema: unknown; tickets: unknown[] };
     runs: Record<ModelName, Record<string, { out: string[]; et: number[]; ms: number[] }>>;
     steps: Record<ModelName, Record<string, [string, number, [string, number][]][]>>;
+    /** Lesson 7: every temperature-0 run (sample 0) per ticket, as [token lengths, token log-probabilities]. */
+    lp: Record<ModelName, Record<string, [number[], number[]][]>>;
   };
   /** Lesson 6: GSM8K test problems and worked training examples (text and reference answers; no model answers). */
   gsm8k: { source: string; test: Problem[]; examples: Problem[] };

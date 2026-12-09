@@ -6,6 +6,7 @@ import { cost, partCounts, partsOf, promptFor, render as renderTemplate } from "
 import { answers, compare, guardRow, ladder, LABELS, parseLabel, right, stability } from "../../data/instructions";
 import { answers as xAnswers, canContinue, GROUPS, groupStats, mask, overrides, problems, readJson, stepRuns, X } from "../../data/structured";
 import { answerPrompt, checkSteps, compareStats, EXAMPLES as GSM_EXAMPLES, fewShot, FIELDS, fieldsRight as fieldsRightOf, firstNumber, GSM, lastNumber, pairs, readAnswer, zeroShotCot } from "../../data/cot";
+import { agreement, cases, majority, review, samplesNeeded, signalRows, valueProb, valueSpan, vote, votes, voteStats } from "../../data/selfConsistency";
 import { effect, FIXED, LETTERS, letterCounts, randomCovered, selectionStats } from "../../data/fewshot";
 import { KINDS, M08, MODELS } from "../../data/lesson";
 import { buildMessages, cleanMessages, EXAMPLES, FEW_INSTRUCTIONS, FORGE, hiddenRows, INSTRUCTIONS, MARKERS, other, parseTurns, perMessage, PLAIN, QWEN_DEFAULT_TOKENS, readBack, stripMarkers } from "../../data/roles";
@@ -413,5 +414,82 @@ describe("Module 08 lesson 6 labs", () => {
     fireEvent.click(screen.getByRole("radio", { name: "gemma4:12b" }));
     fireEvent.click(screen.getByRole("switch", { name: "Only pairs where a field changed" }));
     expect(status()).toHaveTextContent("gemma4:12b: reasoning first changed no field in any of the 128 pairs.");
+  });
+});
+
+describe("Module 08 lesson 7 data", () => {
+  const Q = "qwen2.5-coder:1.5b" as const;
+  it("votes field by field as the exercise does: unreadable answers don't vote, ties go to the first value", () => {
+    expect(vote(["fraud", "card", "card", "fraud"])).toBe("fraud");
+    expect(vote([null, null, 50])).toBeNull();
+    expect(vote([])).toBe("no answer");
+    expect(votes([["card", null, null, true], null, ["fraud", 50, "EUR", true]], 1)).toEqual([null, 50]);
+    expect(agreement(null, [null, null, null], 0)).toBe(0);
+  });
+  it("matches the worked tables: votes, agreement, and both signals", () => {
+    const fmt = (m: typeof Q | "gemma4:12b") => voteStats(m).map((s) => [s.field, s.greedy, s.single.toFixed(1), s.vote]);
+    expect(fmt(Q)).toEqual([["category", 86, "76.7", 87], ["amount", 122, "114.3", 124], ["currency", 116, "109.3", 117], ["urgent", 105, "100.3", 112]]);
+    expect(fmt("gemma4:12b").every((r) => r[1] === 128 && r[3] === 128)).toBe(true);
+    expect(voteStats(Q).reduce((s, x) => [s[0]! + x.fixed, s[1]! + x.broken], [0, 0])).toEqual([33, 22]);
+    const rows = signalRows(Q);
+    expect([0, 1, 2, 3].map((k) => [rows.filter((r) => r.agree === k).length, rows.filter((r) => r.agree === k && r.ok).length])).toEqual([[30, 3], [53, 30], [134, 107], [295, 289]]);
+    const a = review(Q, "agree", 217), p = review(Q, "prob", 217);
+    expect([a.wrong, a.caught, a.auc!.toFixed(3), p.caught, p.auc!.toFixed(3)]).toEqual([83, 77, "0.874", 52, "0.718"]);
+    expect(rows.filter((r) => !r.ok && r.prob > 0.9).length).toBe(35);
+    expect(review("gemma4:12b", "agree", 10)).toMatchObject({ wrong: 0, auc: null });
+  });
+  it("gives x1's reasoning-first category its token probability, and the binomial matches the exercise", () => {
+    const c = cases(Q).find((x) => x.combo === "r0f0c1s0" && x.ticket === 0)!;
+    const [lengths, logprobs] = M08.extraction.lp[Q]["r0f0c1s0"]![0]!;
+    const span = valueSpan(c.outs[0]!, "category")!;
+    expect(c.outs[0]!.slice(...span)).toBe('"transfer"');
+    expect(valueProb(lengths, logprobs, span)).toBeCloseTo(0.9991, 4);
+    expect(c.fields.map((f) => [f.greedy, f.vote, f.agree])).toEqual([["transfer", "fraud", 0], [300, 300, 2], ["GBP", "GBP", 2], [false, true, 0]]);
+    expect([majority(0.7, 3), majority(0.6, 2), majority(0.4, 9)].map((x) => x.toFixed(3))).toEqual(["0.784", "0.600", "0.267"]);
+    expect([samplesNeeded(0.7, 0.95), samplesNeeded(0.6, 0.9), samplesNeeded(0.5, 0.6)]).toEqual([17, 41, null]);
+  });
+  it("every temperature-0 run's tokens join back to its output", () => {
+    for (const m of MODELS) {
+      for (const [combo, runs] of Object.entries(M08.extraction.lp[m])) {
+        runs.forEach(([lengths, logprobs], t) => {
+          expect(lengths.reduce((s, n) => s + n, 0), `${m} ${combo} ${t}`).toBe(M08.extraction.runs[m][combo]!.out[t * 4]!.length);
+          expect(logprobs).toHaveLength(lengths.length);
+        });
+      }
+    }
+  });
+});
+
+describe("Module 08 lesson 7 labs", () => {
+  it("every lab view named in the lesson renders", () => {
+    const views = content.lessons["self-consistency"]!.concept.flatMap((c) => (c.lab ? [c.lab.view] : []));
+    for (const v of new Set(views)) {
+      const { unmount } = open(v);
+      expect(status()).toBeInTheDocument();
+      unmount();
+    }
+  });
+  it("vote lab: x1 reasoning first is fixed by the vote; gemma's samples never disagree", () => {
+    open("sc-vote");
+    fireEvent.change(screen.getByRole("combobox", { name: "Prompt" }), { target: { value: "r0f0c1s0" } });
+    expect(status()).toHaveTextContent("qwen2.5-coder:1.5b, ticket x1, no role, no examples, reasoning first, no schema: temperature 0 got 2 of 4 fields right, the vote 4 of 4.");
+    expect(screen.getByRole("table", { name: "All 128 prompts and tickets" })).toHaveTextContent("urgent105100.311214");
+    fireEvent.click(screen.getByRole("radio", { name: "gemma4:12b" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Only where a sample disagrees with temperature 0" }));
+    expect(status()).toHaveTextContent("gemma4:12b: the samples never disagreed with the temperature-0 answer.");
+  });
+  it("jury lab: a vote helps above one half and hurts below it", () => {
+    open("sc-jury");
+    expect(status()).toHaveTextContent("At 0.70 per answer: one answer 70.0%, a vote of 5 83.7%, of 41 99.6%.");
+    fireEvent.change(screen.getByRole("slider", { name: "Chance one answer is right" }), { target: { value: "0.4" } });
+    expect(status()).toHaveTextContent("At 0.40 per answer: one answer 40.0%, a vote of 5 31.7%, of 41 9.7%.");
+    expect(screen.getByText("never")).toBeInTheDocument();
+  });
+  it("review lab: at 217 fields, agreement catches 77 of 83 and probability 52; gemma has nothing to catch", () => {
+    open("sc-review");
+    fireEvent.change(screen.getByRole("slider", { name: "Fields a person checks" }), { target: { value: "217" } });
+    expect(status()).toHaveTextContent("qwen2.5-coder:1.5b, checking 217 of 512 fields: agreement catches 77 of 83 wrong fields, token probability 52.");
+    fireEvent.click(screen.getByRole("radio", { name: "gemma4:12b" }));
+    expect(status()).toHaveTextContent("gemma4:12b: none of its 512 temperature-0 fields is wrong, so there is nothing to catch.");
   });
 });

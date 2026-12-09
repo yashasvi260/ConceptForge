@@ -1,8 +1,6 @@
 import { useState } from "react";
 import type { StageProps } from "../../core/types";
-import { TICKETS, type Combo } from "./prompts";
-import type { ModelChoice } from "./useExperiment";
-import { InspectorView } from "./views/BuilderViews";
+import { TICKETS } from "./prompts";
 import { ChainView, RecapView } from "./views/LessonViews";
 import { CostLab, PartsLab, TemplateLab } from "./views/labs/AnatomyLabs";
 import { GuardLab, OrderLab, SpecificLab } from "./views/labs/InstructionsLabs";
@@ -10,6 +8,7 @@ import { ForgedLab, TurnsLab } from "./views/labs/RolesLabs";
 import { EffectLab, SelectLab } from "./views/labs/FewShotLabs";
 import { MaskLab, ReadLab } from "./views/labs/StructuredLabs";
 import { StepsLab, TicketsLab } from "./views/labs/CotLabs";
+import { JuryLab, ReviewLab, VoteLab } from "./views/labs/SelfConsistencyLabs";
 
 /** Concept labs of the deep lessons: recorded results. */
 const LABS: Record<string, () => React.JSX.Element> = {
@@ -19,19 +18,14 @@ const LABS: Record<string, () => React.JSX.Element> = {
   "fewshot-effect": EffectLab, "fewshot-select": SelectLab,
   "structured-read": ReadLab, "structured-mask": MaskLab,
   "cot-steps": StepsLab, "cot-tickets": TicketsLab,
+  "sc-vote": VoteLab, "sc-jury": JuryLab, "sc-review": ReviewLab,
 };
-
-const OFF: Combo = { role: false, fewShot: false, cot: false, schema: false };
 
 export function Stage({ step }: StageProps) {
   const [ticketId, setTicketId] = useState(TICKETS[0]!.id);
-  const [model, setModel] = useState<ModelChoice>("gemma");
-  const t = { ticketId, setTicketId, model, setModel };
   const Lab = step.view ? LABS[step.view] : undefined;
   if (Lab) return <Lab />;
   switch (step.view) {
-    case "inspector":
-      return <InspectorView combo={OFF} {...t} />;
     case "chain":
       return <ChainView ticketId={ticketId} setTicketId={setTicketId} />;
     case "recap":

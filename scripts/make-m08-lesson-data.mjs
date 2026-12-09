@@ -48,15 +48,17 @@ const vectors = { model: V.vectors.model, dim, scale: V.vectors.scale, rows: "tr
 // counts and Ollama's total_duration (ms, used by lesson 6) for every run; tokens only for the temperature-0 runs of
 // the two direct schema combinations without a system message (role on repeats them), and of three reasoning-field
 // runs: qwen's x3 and x5, where the schema cut into its answer, and gemma's x3 for contrast. Log-probabilities are as recorded: the model's own, before the schema's mask.
+// Lesson 7: every temperature-0 run's tokens as [lengths, log-probabilities] (the lengths slice the output text, which
+// the tokens join back to exactly), so a field's value can be given a probability.
 const task = read(DATA, "task.json");
-const extraction = { ollama: null, task, runs: {}, steps: {} };
+const extraction = { ollama: null, task, runs: {}, steps: {}, lp: {} };
 const STEP_COMBOS = ["r0f0c0s1", "r0f1c0s1"];
 const STEP_COT = { "gemma4:12b": ["x3"], "qwen2.5-coder:1.5b": ["x3", "x5"] };
 for (const f of ["experiment.json", "experiment-small.json"]) {
   const E = read(resolve(DATA, "recordings"), f);
   extraction.ollama ??= E.ollamaVersion;
   if (E.ollamaVersion !== extraction.ollama) throw new Error("Ollama versions differ");
-  const runs = (extraction.runs[E.model] = {}), st = (extraction.steps[E.model] = {});
+  const runs = (extraction.runs[E.model] = {}), st = (extraction.steps[E.model] = {}), lp = (extraction.lp[E.model] = {});
   for (const r of E.items) {
     const [combo, ticket, sample] = r.key.split(":");
     const t = task.tickets.findIndex((x) => x.id === ticket), s = Number(sample.slice(1));
@@ -64,6 +66,10 @@ for (const f of ["experiment.json", "experiment-small.json"]) {
     runs[combo].out[t * 4 + s] = r.output;
     runs[combo].et[t * 4 + s] = r.evalCount;
     runs[combo].ms[t * 4 + s] = r.durationMs;
+    if (s === 0) {
+      if (r.tokens.map((x) => x.token).join("") !== r.output) throw new Error(`tokens don't join to the output: ${E.model} ${r.key}`);
+      (lp[combo] ??= [])[t] = [r.tokens.map((x) => x.token.length), r.tokens.map((x) => x.logprob)];
+    }
     if (s === 0 && (STEP_COMBOS.includes(combo) || (combo === "r0f0c1s1" && STEP_COT[E.model].includes(ticket)))) st[`${combo}:${ticket}`] = r.tokens.map((x) => [x.token, x.logprob, x.top.map((y) => [y.token, y.logprob])]);
   }
   for (const [c, r] of Object.entries(runs)) if (r.out.length !== 32 || r.out.includes(undefined)) throw new Error(`incomplete ${E.model} ${c}`);
