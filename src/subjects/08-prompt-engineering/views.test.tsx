@@ -1,21 +1,9 @@
-import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import subject from ".";
 import type { RecordingFile } from "../../llm/recordings";
-import { OllamaProvider } from "../../llm/OllamaContext";
 import experiment from "./data/recordings/experiment.json";
-import { Stage } from "./Stage";
 import { steps } from "./steps";
 
-const renderStep = (view: string) => {
-  const i = steps.findIndex((s) => s.view === view);
-  expect(i, view).toBeGreaterThanOrEqual(0);
-  return render(
-    <OllamaProvider>
-      <Stage step={steps[i]!} stepIndex={i} />
-    </OllamaProvider>,
-  );
-};
 const FILE = experiment as RecordingFile;
 
 describe("Module 08 content", () => {
@@ -34,13 +22,5 @@ describe("Module 08 content", () => {
 
   it("every combination was recorded for every ticket and sample", () => {
     expect(FILE.items).toHaveLength(16 * 8 * 4);
-  });
-});
-
-describe("Module 06 views", () => {
-  it("chain step shows both recorded steps", async () => {
-    renderStep("chain");
-    expect(await screen.findByRole("region", { name: "Step 1: extract" })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Step 2: reply" })).toHaveTextContent(/recorded from gemma4:12b/);
   });
 });

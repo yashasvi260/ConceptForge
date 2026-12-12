@@ -74,6 +74,22 @@ for (const f of ["experiment.json", "experiment-small.json"]) {
   }
   for (const [c, r] of Object.entries(runs)) if (r.out.length !== 32 || r.out.includes(undefined)) throw new Error(`incomplete ${E.model} ${c}`);
 }
+// Lesson 8: the two-step chain recorded from gemma4:12b at temperature 0. Step 1 is the same prompt as the extraction
+// combination r1f1c0s1 (role, examples, schema) and its answers are the same text as that run's sample 0, so only the
+// lengths are kept for it; step 2's prompts and replies are kept whole. tokens: [step 1 prompt, step 1 output,
+// step 2 prompt, step 2 output]; ms: Ollama's total_duration of each step.
+const C = read(resolve(DATA, "recordings"), "chain.json");
+if (C.model !== "gemma4:12b" || C.ollamaVersion !== extraction.ollama) throw new Error("chain.json: unexpected model or Ollama version");
+const chainItem = (id, n) => C.items.find((i) => i.key === `chain:${id}:${n}`) ?? (() => { throw new Error(`chain.json: no ${id}:${n}`); })();
+extraction.chain = { model: C.model, prompts: [], replies: [], tokens: [], ms: [] };
+task.tickets.forEach((t, i) => {
+  const [s1, s2] = [chainItem(t.id, 1), chainItem(t.id, 2)];
+  if (s1.output !== extraction.runs[C.model].r1f1c0s1.out[i * 4]) throw new Error(`chain step 1 differs from r1f1c0s1 sample 0: ${t.id}`);
+  extraction.chain.prompts.push(s2.prompt);
+  extraction.chain.replies.push(s2.output);
+  extraction.chain.tokens.push([s1.promptEvalCount, s1.evalCount, s2.promptEvalCount, s2.evalCount]);
+  extraction.chain.ms.push([s1.durationMs, s2.durationMs]);
+});
 // Lesson 6: the GSM8K sample (scripts/make-m08-gsm8k-data.mjs): 200 test problems and 8 worked training examples,
 // text and reference answers only (no model answered them).
 const gsm8k = read(DATA, "gsm8k.json");

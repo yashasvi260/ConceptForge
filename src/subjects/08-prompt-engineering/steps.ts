@@ -1,9 +1,8 @@
 import type { LessonStep } from "../../core/types";
 
 /**
- * Curriculum v2, Module 08 (plan: docs/research/module08-coverage.md). Deep lessons use Module 06's BANKING77 queries,
- * GSM8K and the recordings in data/lesson.json. Steps not yet converted keep the old 8-ticket views, whose numbers come
- * from 16 prompt variants × 8 tickets × 4 samples (claims.test.ts checks those statements against the recordings).
+ * Curriculum v2, Module 08 (plan: docs/research/module08-coverage.md). Every step is a deep lesson, built on Module 06's
+ * BANKING77 queries, GSM8K and the recordings in data/lesson.json.
  */
 export const steps: LessonStep[] = [
   {
@@ -106,26 +105,30 @@ export const steps: LessonStep[] = [
   },
   {
     id: "chaining",
-    title: "Prompt chaining",
-    summary: "Split a job into steps: extract the fields as JSON, then write the customer reply from that JSON.",
+    deep: true,
+    title: "Prompt chaining: one job per prompt, checks in between",
+    summary: "Split a task into prompts that each do one job, check what passes between them, and see what branching steps (tree of thoughts) add.",
     body: [
-      "Instead of one prompt doing everything, a **chain** passes the output of one prompt into the next. Step 1 extracts structured data; step 2 writes a reply using it.",
-      "Each step is simpler, can be tested on its own, and the JSON from step 1 can also go to other systems (routing, dashboards). Both steps here were recorded from gemma4:12b.",
+      "A **chain** passes the output of one prompt into the next: step 1 extracts the ticket's fields, step 2 writes the reply from them. Each step can be tested on its own, and step 1's values can route the ticket before any reply exists. Whatever step 1 gets wrong, step 2 builds on.",
+      "Checks between the steps stop what rules can see. On qwen2.5-coder:1.5b's 128 recorded answers, checking that the amount and currency come from the message stopped 13 of its 62 wrong answers and no right ones; the 49 that got through had a wrong category or urgency. Tree of thoughts lets steps branch: score several next steps, keep the best few.",
     ],
-    tryIt: "Read step 2's prompt and spot where step 1's JSON was inserted.",
-    keyTakeaway: "Chains break a task into small, checkable prompts that feed each other.",
-    view: "chain",
+    tryIt: "Run ticket x6 through the chain with qwen2.5-coder:1.5b doing step 1, and see what step 2 would be told.",
+    keyTakeaway: "Give each prompt one job, pass on checked values, and measure what the checks between steps let through.",
+    callout: "P(chain right) = p₁ · p₂ · … · pₙ, unless a check stops the errors",
+    view: "chain-run",
   },
   {
     id: "evaluate-prompts",
-    title: "Up next: answers grounded in your documents",
-    summary: "So far the model answered from what it learned in training. Module 09 lets it answer from your own documents, with sources.",
+    deep: true,
+    title: "Evaluating prompts: error bars and fair comparisons",
+    summary: "Put error bars on accuracy, compare two prompts query by query, see what picking the best of many costs, and work out how many queries a test needs.",
     body: [
-      "You can now build prompts from parts and judge them by measurement, not impressions.",
-      "**Module 09** adds retrieval: find the passages that answer a question (keyword and vector search, reranking), put them in the prompt, and make the model cite them. Module 10 then lets the model call tools in a loop (agents).",
+      "Accuracy on 400 queries is an estimate: about ±3 points near 88%. gemma4:12b's nine best prompts score 343 to 358 and every interval reaches into the best one's. Compared **query by query**, only the queries where two prompts disagree count: 20 examples gave qwen2.5-coder:1.5b 61 queries and cost it 45, which McNemar's test puts at p = 0.145.",
+      "The best of many prompts flatters itself: chosen on 200 queries, gemma's winner scored 1.4 points lower on the other 200. Equivalent wordings set the noise floor: five category orders moved qwen from 58.3% to 71.8%.",
     ],
-    tryIt: "Take the practice check, then continue to Module 09.",
-    keyTakeaway: "Prompt engineering is measured engineering: parts, tests, numbers.",
-    view: "recap",
+    tryIt: "Compare qwen2.5-coder:1.5b's letters and fewshot prompts query by query, then gemma4:12b's reversed and shuffle1 prompts, whose error bars overlap.",
+    keyTakeaway: "Report n and an interval, compare on the same queries with a paired test, choose on development data and report on held-out data, and size the test before running it.",
+    callout: "McNemar: p = 2 · P(X ≤ min(b, c)), X ~ Binomial(b + c, ½)",
+    view: "eval-ranks",
   },
 ];

@@ -1,12 +1,14 @@
 # Module 08 coverage checklist (Prompt Engineering)
 
 Status: **plan approved 2026-12-05: BANKING77 + GSM8K, small model stays qwen2.5-coder:1.5b.** 2026-12-06: owner decided **no new model recordings for lessons 3–9** (see "Without new recordings" below). Branch `m08-prompt-engineering`.
-Lessons 1–7 done; steps 8–9 keep the old 8-ticket views until converted.
+Lessons 1–9 done: every step of Module 08 is a deep lesson.
 Lesson 3 (`roles`) built without new model runs (owner's decision, 2026-12-06): data from the official templates (`data/templates.json`) and the prompt tokens of lesson 2's and Module 06's runs; persona effects cited from Zheng et al. 2024, not measured.
 Lesson 4 (`few-shot`) built without new model runs: Module 06's recorded letters and few-shot runs compared query by query, and example selection computed from Module 06's MiniLM vectors (now copied into lesson.json as `m06.train` and `m06.vectors`).
 Lesson 5 (`structured`) built without new model runs: the module's original 8-ticket extraction recordings (Ollama 0.40.18, 16 prompt combinations × 8 tickets × 4 samples, token log-probabilities for sample 0), copied into lesson.json as `extraction` (outputs of every run; tokens for the 16 direct schema runs per model without a system message and 3 reasoning-field runs).
 Lesson 6 (`cot`) built without new model runs: GSM8K's reference solutions (200 test problems, written by people) for the prompts, the answer readers and the step checker; the extraction recordings' direct vs reasoning-first answers, compared in pairs (lesson.json now also carries `gsm8k` and each extraction run's `ms`, Ollama's total_duration). Effects of CoT on maths accuracy are cited (Wei et al., Kojima et al., Sprague et al.).
 Lesson 7 (`self-consistency`) built without new model runs: the extraction recordings' temperature-0 answer and three samples at 0.8 per prompt and ticket, voted field by field; agreement between samples and the token probability of each value compared as confidence signals (lesson.json now also carries every temperature-0 run's tokens as `extraction.lp`: lengths and log-probabilities). The vote's effect on GSM8K is cited (Wang et al.); the binomial majority curve is computed. Replaces the old probability inspector (BuilderViews.tsx, probs.ts removed).
+Lesson 8 (`chaining`) built without new model runs: gemma4:12b's recorded two-step chain (step 1 = the extraction combination r1f1c0s1, identical text; step 2's prompts, replies, token counts and times now in lesson.json as `extraction.chain`), qwen2.5-coder:1.5b's answers to the same step-1 prompt, the checks between the steps run on every recorded temperature-0 extraction answer, and a breadth-limited search on the game of 24 with a rule-based scorer (puzzles enumerated, not taken from 4nums.com). Tree-of-thought results with a model are cited (Yao et al.). Replaces the old ChainView (views/shared.tsx removed with it).
+Lesson 9 (`evaluate-prompts`) built without new model runs: the eleven prompts already recorded on Module 06's 400 test queries (lesson 2's nine variants, Module 06's letters and few-shot), compared with Wilson intervals, McNemar's exact test, paired and unpaired intervals for the difference, the bootstrap, best-of-11 selection on random half splits, Holm's correction over all 55 pairs, and a sample-size formula. Replaces the old recap view (views/LessonViews.tsx removed).
 
 Checked against the owner's reference book (*Hands-On Large Language Models*, ch. 6, in git-ignored `reference/`) as a
 **topic checklist only**: no text, figures, code or example data is taken from it.
@@ -200,3 +202,56 @@ Data already available:
     correlated with accuracy, Figure 5); Manakul et al. 2303.08896 (SelfCheckGPT: sampled responses diverge on
     hallucinated facts, black-box, compared with grey-box probability methods); Chen et al. 2311.17311 (Universal
     Self-Consistency: an LLM selects the most consistent answer, for free-form outputs).
+
+- **Lesson 8, chaining** (`deep/worked/chaining.py`, `deep/worked/chaining-search.py`, no model runs):
+  - The chain (gemma4:12b, temperature 0, `data/recordings/chain.json`): step 1's 8 answers are byte-identical to the
+    extraction run r1f1c0s1 sample 0; all 8 right, all pass the checks; step 2's recorded prompts are rebuilt exactly
+    from the template with step 1's output (and with step 1's values written back as compact JSON, which here is the
+    same text); all 8 replies repeat the amount (x4 as "fifty euro"), add no number the message lacks, and are two
+    sentences. Tokens per ticket: step 1 272–287 in / 18–22 out, step 2 94–111 in / 31–47 out; both steps 401–660 ms.
+  - qwen2.5-coder:1.5b on the same step-1 prompt: 4 of 8 wrong (x3 account + a USD the message doesn't have, x5
+    currency "NULL", x6 and x8 account). The checks stop x3 and x5; x6 and x8 would reach step 2 as account.
+  - Checks (readable; if the message names a currency by code, symbol or word, the amount is one of its numbers in
+    digits or words and the currency one it names, else both null) on every temperature-0 answer, 16 prompts × 8
+    tickets: gemma 0 stopped of 0 wrong; qwen 13 of 62 wrong answers stopped, 0 right stopped, 49 wrong passed. The
+    49 have every amount and currency right: 33 wrong categories, 20 wrong urgency. Adding lesson 7's agreement (stop
+    unless all 3 samples at 0.8 agree with temperature 0 on every field): 62 of 62 wrong stopped, 46 right stopped.
+    Across all prompts the answers were fenced in ``` 49 (gemma) and 56 (qwen) times of 128; qwen wrote "NULL" twice.
+  - Search: 1,362 of the 1,820 sets of four numbers from 1 to 13 can make 24 (computed; the same count 4nums.com
+    lists). Scorer: two numbers left, 1 if one step makes 24 else 0; three left, minus the distance of the number
+    nearest 24. Keeping b per step: b 1 → 457 solved (33.6%), 47.3 states scored per puzzle; 2 → 679, 67.3; 3 → 830,
+    86.3; 5 → 1,021 (75.0%), 120.2; 10 → 1,195 (87.7%), 189.9. Every puzzle is solved by b = 33. 1 2 4 7: b = 1 keeps
+    4 × 7 = 28 and fails after 51 states, b = 3 finds 4 + 7 = 11, 1 + 11 = 12, 2 × 12 = 24 after 91 (691 states
+    without pruning). 3 3 8 8 needs b = 11 (its solution goes through 8 ÷ 3).
+  - Sources checked against the papers' own text: Yao et al. 2305.10601 (NeurIPS 2023; game of 24, GPT-4, 100 games
+    indexed 901–1,000 of 4nums.com's 1,362: IO 7.3%, CoT 4.0%, CoT-SC k = 100 9.0%, ToT b = 1 45%, b = 5 74%; value
+    prompt "sure/maybe/impossible", sampled 3 times per thought; Table 7: ToT 5.5k completion tokens per case vs 6.7k
+    for 100 CoT samples, best of 100 CoT 49%); Wu et al. 2110.01691 (CHI 2022, AI Chains: 20-person study, chaining
+    improved outcome quality, transparency, controllability and sense of collaboration; users "unit-tested" parts).
+
+- **Lesson 9, evaluate-prompts** (`deep/worked/evaluate-prompts.py`, no model runs; answers read with lesson 2's parser,
+  none counted as an answer for guard, and Module 06's letters for letters and few-shot):
+  - Eleven prompts on the same 400 queries: gemma4:12b 271 (bare) to 358 (shuffle1); its nine strongest 343–358, every
+    95% Wilson interval reaching into the best's (86.1–92.1%). qwen2.5-coder:1.5b 139 (bare) to 287 (descriptions,
+    67.1–75.9%), five other intervals reaching into it. 8 of 8 right: 67.6–100%. Half-width ±3.2 points at 88% on 400
+    queries, ±22.5 on 8. On 50 random queries (MINSTD draw 3) message-first, ninth on 400, tops gemma's list.
+  - McNemar (exact, two-sided): letters → fewshot gemma 15/16 p = 1.000, qwen 45/61 p = 0.145; names → descriptions
+    gemma 5/58, qwen 10/74, both p < 0.001; descriptions → reversed gemma 17/8 p = 0.108, qwen 55/20 p < 0.001;
+    descriptions → shuffle2 qwen 62/8; reversed → shuffle1 gemma 3/17 p = 0.003 although the Wilson intervals overlap.
+    No gemma order differs from the original at 5% (p 0.108–1).
+  - Difference intervals (normal, paired vs unpaired): gemma letters → fewshot +0.2, −2.5 to +3.0 vs −4.2 to +4.7; qwen
+    +4.0, −1.0 to +9.0 vs −2.9 to +10.9. A seeded paired/unpaired bootstrap (2,000 resamples) agrees within 0.6 points.
+  - Best of 11 on 200 queries, scored on the other 200 (1,000 MINSTD splits): gemma picks shuffle1 58% of splits, 7
+    prompts ever picked, 89.9% where picked vs 88.5% elsewhere (+1.4 points); qwen descriptions 96%, 3 prompts, +0.3.
+  - 55 pairs: gemma 23 at p < 0.05, 19 after Holm, all involving bare or names; qwen 37 → 32.
+  - Queries for 80% power (normal approximation, 5% two-sided), disagreement 8% / 27%: 2 points 1,568 / 5,296; 4 points
+    391 / 1,323; 10 points 61 / 210. A simulation of the exact test at those sizes gave 76–79% power (exact McNemar is
+    conservative), so the lesson calls them minimums.
+  - Sources checked against the papers' own text: Miller 2411.00640 (five recommendations: CLT standard errors,
+    clustered SEs, resampling answers and next-token probabilities, paired differences, power analysis; paired
+    differences a "free" variance reduction); Card et al. 2010.06595 (EMNLP 2020: McNemar the standard paired test for
+    classifiers; MT test sets of 2,000 sentences ≈ 75% power for 1 BLEU; underpowered experiments exaggerate findings);
+    Dror et al. ACL 2018 P18-1128 (test-selection protocol; McNemar, bootstrap); Berg-Kirkpatrick et al. EMNLP 2012
+    D12-1091 (paired bootstrap, any metric incl. F1 and BLEU; test information degrades under domain shift); Sclar et al.
+    2310.11324 (ICLR 2024: up to 76 accuracy points between meaning-preserving formats on LLaMA-2-13B; format performance
+    weakly correlated between models).

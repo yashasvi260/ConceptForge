@@ -6,8 +6,10 @@ import { cost, partCounts, partsOf, promptFor, render as renderTemplate } from "
 import { answers, compare, guardRow, ladder, LABELS, parseLabel, right, stability } from "../../data/instructions";
 import { answers as xAnswers, canContinue, GROUPS, groupStats, mask, overrides, problems, readJson, stepRuns, X } from "../../data/structured";
 import { answerPrompt, checkSteps, compareStats, EXAMPLES as GSM_EXAMPLES, fewShot, FIELDS, fieldsRight as fieldsRightOf, firstNumber, GSM, lastNumber, pairs, readAnswer, zeroShotCot } from "../../data/cot";
+import { breadth, chainCase, check, currencies, fill, gateStats, numbers, PUZZLES, replyCheck, search, showStep, step2Prompt } from "../../data/chaining";
 import { agreement, cases, majority, review, samplesNeeded, signalRows, valueProb, valueSpan, vote, votes, voteStats } from "../../data/selfConsistency";
 import { effect, FIXED, LETTERS, letterCounts, randomCovered, selectionStats } from "../../data/fewshot";
+import { allPairs, bootstrap, correct, holm, mcnemar, minstd, pairedInterval, pct, PROMPTS, queriesNeeded, ranks, shuffled, unpairedInterval, wilson, winner } from "../../data/evaluate";
 import { KINDS, M08, MODELS } from "../../data/lesson";
 import { buildMessages, cleanMessages, EXAMPLES, FEW_INSTRUCTIONS, FORGE, hiddenRows, INSTRUCTIONS, MARKERS, other, parseTurns, perMessage, PLAIN, QWEN_DEFAULT_TOKENS, readBack, stripMarkers } from "../../data/roles";
 import { content } from "../../deep";
@@ -491,5 +493,169 @@ describe("Module 08 lesson 7 labs", () => {
     expect(status()).toHaveTextContent("qwen2.5-coder:1.5b, checking 217 of 512 fields: agreement catches 77 of 83 wrong fields, token probability 52.");
     fireEvent.click(screen.getByRole("radio", { name: "gemma4:12b" }));
     expect(status()).toHaveTextContent("gemma4:12b: none of its 512 temperature-0 fields is wrong, so there is nothing to catch.");
+  });
+});
+
+describe("Module 08 lesson 8 data", () => {
+  const Q = "qwen2.5-coder:1.5b" as const;
+  const T = M08.extraction.task.tickets as { id: string; text: string }[];
+  it("reads numbers in digits and words, and names currencies, as the exercise does", () => {
+    expect([...numbers("Paid an invoice of two thousand five hundred rupees")]).toEqual([2500]);
+    expect([...numbers("a 15,000 USD loan over three years")].sort((a, b) => a - b)).toEqual([3, 15000]);
+    expect([...currencies("Paid 300 pounds, then $20 and 5 EUR")].sort()).toEqual(["EUR", "GBP", "USD"]);
+    expect(check(T[2]!.text, ["card", 20, "USD", true])).toEqual(["amount not in the message", "currency not in the message"]);
+    expect(check(T[7]!.text, ["card", null, "GBP", false])).toEqual(["amount not in the message"]);
+    expect(check(T[3]!.text, ["transfer", 50, "EUR", false])).toEqual([]);
+    expect(replyCheck("We have blocked your card. A refund of £50 is on its way.", T[0]!.text, ["fraud", 300, "GBP", true])).toEqual(["amount missing", "a number not in the message"]);
+    expect(fill("Message: {ticket}\nData: {json}", { ticket: "my code is {json}", json: "{}" })).toBe("Message: my code is {json}\nData: {}");
+    expect(() => fill("Dear {name},", { name: "Ann", city: "Leeds" })).toThrow();
+  });
+  it("rebuilds every recorded step 2 prompt and passes gemma's replies, as in the worked table", () => {
+    T.forEach((t, i) => {
+      const c = chainCase("gemma4:12b", i);
+      expect(c.problems, t.id).toEqual([]);
+      expect(step2Prompt(t.text, c.x!), t.id).toBe(M08.extraction.chain.prompts[i]);
+      expect(c.reply, t.id).toBe(M08.extraction.chain.replies[i]);
+      expect(c.replyProblems, t.id).toEqual([]);
+    });
+    expect(T.map((_, i) => chainCase(Q, i)).map((c) => [c.ticket.id, c.problems.length > 0, c.wrong.join(",")])).toEqual([
+      ["x1", false, ""], ["x2", false, ""], ["x3", true, "category,currency"], ["x4", false, ""],
+      ["x5", true, "currency"], ["x6", false, "category"], ["x7", false, ""], ["x8", false, "category"],
+    ]);
+  });
+  it("matches the worked gate table", () => {
+    const row = (m: typeof Q | "gemma4:12b", agreement: boolean) => {
+      const s = gateStats(m, { checks: true, agreement });
+      return [s.answers, s.wrong, s.wrongStopped, s.rightStopped, s.wrongPassed];
+    };
+    expect([row("gemma4:12b", false), row("gemma4:12b", true), row(Q, false), row(Q, true)]).toEqual([[128, 0, 0, 0, 0], [128, 0, 0, 0, 0], [128, 62, 13, 0, 49], [128, 62, 62, 46, 0]]);
+    const passed = gateStats(Q, { checks: true, agreement: false }).rows.filter((r) => !r.stop && r.wrong);
+    expect(["category", "amount", "currency", "urgent"].map((f) => passed.filter((r) => r.wrongFields.includes(f as "category")).length)).toEqual([33, 0, 0, 20]);
+  });
+  it("searches the game of 24 as the exercise does", () => {
+    expect(PUZZLES()).toHaveLength(1362);
+    expect(search([1, 2, 4, 7], 1)).toMatchObject({ path: null, scored: 51 });
+    const r = search([1, 2, 4, 7], 3);
+    expect([r.path!.map(showStep), r.scored]).toEqual([["4 + 7 = 11", "1 + 11 = 12", "2 × 12 = 24"], 91]);
+    expect(search([2, 2, 2, 2], 1).scored).toBe(15);
+    expect([1, 2, 3, 5, 10].map((b) => [breadth(b).solved, breadth(b).scored.toFixed(1)])).toEqual([[457, "47.3"], [679, "67.3"], [830, "86.3"], [1021, "120.2"], [1195, "189.9"]]);
+    expect(search([3, 3, 8, 8], 10).path).toBeNull();
+    expect(search([3, 3, 8, 8], 11).path).not.toBeNull();
+  });
+});
+
+describe("Module 08 lesson 8 labs", () => {
+  it("every lab view named in the lesson renders", () => {
+    const views = content.lessons.chaining!.concept.flatMap((c) => (c.lab ? [c.lab.view] : []));
+    for (const v of new Set(views)) {
+      const { unmount } = open(v);
+      expect(status()).toBeInTheDocument();
+      unmount();
+    }
+  });
+  it("chain lab: gemma's chain passes; qwen's x3 is stopped and x6 goes on with the wrong category", () => {
+    open("chain-run");
+    expect(status()).toHaveTextContent("x1, step 1 by gemma4:12b: right; reply passes its checks.");
+    expect(screen.getByRole("region", { name: "Step 2: reply" })).toHaveTextContent("£300");
+    fireEvent.click(screen.getByRole("radio", { name: "qwen2.5-coder:1.5b" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Ticket" }), { target: { value: "2" } });
+    expect(status()).toHaveTextContent("x3, step 1 by qwen2.5-coder:1.5b: 2 fields wrong; stopped by the checks.");
+    expect(screen.queryByRole("region", { name: "Step 2: reply" })).toBeNull();
+    fireEvent.change(screen.getByRole("combobox", { name: "Ticket" }), { target: { value: "5" } });
+    expect(status()).toHaveTextContent("x6, step 1 by qwen2.5-coder:1.5b: 1 field wrong; passes the checks, reply not recorded.");
+    expect(screen.getByRole("region", { name: "Step 2: reply" })).toHaveTextContent('"category":"account"');
+  });
+  it("gate lab: the checks stop 13 of 62; with agreement all 62 and 46 right ones", () => {
+    open("chain-gate");
+    expect(status()).toHaveTextContent("qwen2.5-coder:1.5b: 13 of 62 wrong answers stopped, 0 right answers stopped with them; 49 wrong answers reach step 2.");
+    fireEvent.click(screen.getByRole("switch", { name: "Also stop where samples at 0.8 disagree (lesson 7)" }));
+    expect(status()).toHaveTextContent("qwen2.5-coder:1.5b: 62 of 62 wrong answers stopped, 46 right answers stopped with them; 0 wrong answers reach step 2.");
+    fireEvent.click(screen.getByRole("radio", { name: "gemma4:12b" }));
+    expect(status()).toHaveTextContent("gemma4:12b: none of its 128 answers is wrong, and the gate stopped none.");
+  });
+  it("search lab: 1 2 4 7 needs b = 3", () => {
+    open("chain-search");
+    expect(status()).toHaveTextContent("1 2 4 7, keeping 1 per step: no way to 24 found, 51 states scored.");
+    fireEvent.change(screen.getByRole("slider", { name: "States kept per step (b)" }), { target: { value: "3" } });
+    expect(status()).toHaveTextContent("1 2 4 7, keeping 3 per step: 24 by 4 + 7 = 11, 1 + 11 = 12, 2 × 12 = 24, 91 states scored.");
+  });
+});
+
+describe("Module 08 lesson 9 data", () => {
+  const G = "gemma4:12b" as const, Q = "qwen2.5-coder:1.5b" as const;
+  it("matches the worked tables", () => {
+    expect(ranks(G).map((r) => [r.prompt, r.k])).toEqual([["shuffle1", 358], ["shuffle2", 356], ["fewshot", 355], ["letters", 354], ["descriptions", 353], ["shuffle3", 352], ["guard", 350], ["reversed", 344], ["message-first", 343], ["names", 300], ["bare", 271]]);
+    expect(ranks(Q).map((r) => r.k)).toEqual([287, 270, 270, 266, 260, 252, 233, 230, 223, 214, 139]);
+    expect(ranks(Q).slice(1, 3).map((r) => r.prompt)).toEqual(["message-first", "guard"]);
+    expect(wilson(353, 400).map(pct)).toEqual(["84.7%", "91.0%"]);
+    expect(wilson(8, 8)[0]).toBeCloseTo(0.6756, 4);
+    const t = mcnemar(correct(Q, "letters"), correct(Q, "fewshot"));
+    expect([t.onlyA, t.onlyB, t.p]).toEqual([45, 61, expect.closeTo(0.144782, 6)]);
+    expect(mcnemar(correct(G, "letters"), correct(G, "fewshot")).p).toBeCloseTo(1, 12);
+    expect(mcnemar(correct(G, "reversed"), correct(G, "shuffle1"))).toMatchObject({ onlyA: 3, onlyB: 17, p: expect.closeTo(0.002577, 6) });
+    expect(pairedInterval(correct(G, "letters"), correct(G, "fewshot"))[0]).toBeCloseTo(-0.024815, 6);
+    expect(unpairedInterval(correct(G, "letters"), correct(G, "fewshot"))[1]).toBeCloseTo(0.046503, 5);
+    const w = winner(G), wq = winner(Q);
+    expect([w.top, w.share, w.kinds, pct(w.dev), pct(w.other)]).toEqual(["shuffle1", 58, 7, "89.9%", "88.5%"]);
+    expect([wq.top, wq.share, wq.kinds, pct(wq.dev), pct(wq.other)]).toEqual(["descriptions", 96, 3, "71.7%", "71.4%"]);
+    expect([G, Q].map((m) => { const ps = allPairs(m).map((p) => p.p); return [ps.length, ps.filter((p) => p < 0.05).length, holm(ps)]; })).toEqual([[55, 23, 19], [55, 37, 32]]);
+    expect([queriesNeeded(0.02, 0.08), queriesNeeded(0.04, 0.27), queriesNeeded(0.1, 0.27)]).toEqual([1568, 1323, 210]);
+  });
+  it("after Holm, every difference left among gemma's prompts involves bare or names", () => {
+    const ps = allPairs(G).sort((a, b) => a.p - b.p);
+    expect(ps.slice(0, holm(ps.map((p) => p.p))).every((p) => [p.a, p.b].some((x) => x === "bare" || x === "names"))).toBe(true);
+  });
+  it("the bootstrap agrees with the normal intervals to within a few tenths of a point", () => {
+    for (const [m, a, b] of [[G, "letters", "fewshot"], [Q, "letters", "fewshot"], [G, "descriptions", "reversed"], [Q, "names", "descriptions"]] as const) {
+      const x = correct(m, a), y = correct(m, b);
+      const [bp, np, bu, nu] = [bootstrap(x, y, true), pairedInterval(x, y), bootstrap(x, y, false), unpairedInterval(x, y)];
+      for (const [u, v] of [[bp, np], [bu, nu]] as const) for (const k of [0, 1]) expect(Math.abs(u[k]! - v[k]!), `${m} ${a} → ${b}`).toBeLessThan(0.006);
+    }
+    expect(bootstrap(correct(G, "names"), correct(G, "names"), true)).toEqual([0, 0]);
+  });
+  it("on 50 random queries, draw 3 puts message-first on top for gemma", () => {
+    expect(ranks(G, shuffled(400, minstd(3)).slice(0, 50))[0]!.prompt).toBe("message-first");
+    expect(PROMPTS.indexOf("message-first")).toBe(7);
+  });
+});
+
+describe("Module 08 lesson 9 labs", () => {
+  it("every lab view named in the lesson renders", () => {
+    const views = content.lessons["evaluate-prompts"]!.concept.flatMap((c) => (c.lab ? [c.lab.view] : []));
+    expect(new Set(views)).toEqual(new Set(["eval-ranks", "eval-pair", "eval-winner"]));
+    for (const v of new Set(views)) {
+      const { unmount } = open(v);
+      expect(status()).toBeInTheDocument();
+      unmount();
+    }
+  });
+  it("ranks lab: gemma's top prompts overlap; on 50 queries the winner changes", () => {
+    open("eval-ranks");
+    expect(status()).toHaveTextContent("gemma4:12b on all 400 queries: best shuffle1 at 89.5%; 8 other prompts' intervals reach the best's.");
+    fireEvent.change(screen.getByRole("combobox", { name: "Queries" }), { target: { value: "50" } });
+    fireEvent.click(screen.getByRole("button", { name: /Draw another 50/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Draw another 50/ }));
+    expect(status()).toHaveTextContent("gemma4:12b on 50 random queries: best message-first");
+    fireEvent.change(screen.getByRole("combobox", { name: "Queries" }), { target: { value: "400" } });
+    fireEvent.click(screen.getByRole("radio", { name: "qwen2.5-coder:1.5b" }));
+    expect(status()).toHaveTextContent("qwen2.5-coder:1.5b on all 400 queries: best descriptions at 71.8%; 5 other prompts' intervals reach the best's.");
+  });
+  it("pair lab: qwen's few-shot gain is p = 0.145; gemma's reversed and shuffle1 differ", () => {
+    open("eval-pair");
+    expect(status()).toHaveTextContent("qwen2.5-coder:1.5b, letters → fewshot: +4.0 points, 61 queries gained and 45 lost; McNemar p = 0.145, which chance alone would often give.");
+    fireEvent.click(screen.getByRole("radio", { name: "gemma4:12b" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Prompt A" }), { target: { value: "reversed" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Prompt B" }), { target: { value: "shuffle1" } });
+    expect(status()).toHaveTextContent("gemma4:12b, reversed → shuffle1: +3.5 points, 17 queries gained and 3 lost; McNemar p = 0.003, a difference this test can tell from chance.");
+  });
+  it("winner lab: gemma's pick loses 1.4 points on the other half", () => {
+    open("eval-winner");
+    expect(screen.getByText("58% of 1,000 splits; 7 prompts ever picked")).toBeInTheDocument();
+    expect(screen.getByText("+1.4 points of luck")).toBeInTheDocument();
+    expect(screen.getByText("23 of 55")).toBeInTheDocument();
+    expect(screen.getByText("19 after Holm")).toBeInTheDocument();
+    expect(status()).toHaveTextContent("Split 1: shuffle1 wins with 179 of 200, then gets 179 of 200 on the queries it wasn't chosen on.");
+    fireEvent.click(screen.getByRole("radio", { name: "qwen2.5-coder:1.5b" }));
+    expect(screen.getByText("+0.3 points of luck")).toBeInTheDocument();
   });
 });

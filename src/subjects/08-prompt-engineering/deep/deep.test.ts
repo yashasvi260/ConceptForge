@@ -237,6 +237,60 @@ const WRONG: [step: string, part: string, code: string][] = [
   ["self-consistency", "p4", edited("self-consistency", "p4", "(r > w) + (r == w) / 2", "(r >= w)")],
   // Most confident sent to review first.
   ["self-consistency", "p4", edited("self-consistency", "p4", "key=lambda i: scores[i])", "key=lambda i: -scores[i])")],
+  // Fills slots one after another, so a message containing "{json}" gets filled too.
+  ["chaining", "p1", edited("chaining", "p1", "    return re.sub(r\"\\{(\\w+)\\}\", lambda m: str(values[m.group(1)]), template)", "    for k, v in values.items(): template = template.replace(\"{\" + k + \"}\", str(v))\n    return template")],
+  // Accepts a value that has no slot.
+  ["chaining", "p1", edited("chaining", "p1", "if slots != set(values):", "if not slots <= set(values):")],
+  // JSON with spaces: not what the chain sent.
+  ["chaining", "p1", edited("chaining", "p1", "json.dumps(dict(zip(FIELDS, x)), separators=(\",\", \":\"))", "json.dumps(dict(zip(FIELDS, x)))")],
+  // Checks an amount only when there is one: a missing amount gets through.
+  ["chaining", "p2", edited("chaining", "p2", "(x[1] not in numbers(message)) if named else (x[1] is not None)", "x[1] is not None and x[1] not in numbers(message)")],
+  // Checks a currency only when there is one: a missing currency gets through.
+  ["chaining", "p2", edited("chaining", "p2", "(x[2] not in named) if named else (x[2] is not None)", "x[2] is not None and x[2] not in named")],
+  // Digits only: "fifty euros" has no 50.
+  ["chaining", "p2", edited("chaining", "p2", "(x[1] not in numbers(message)) if named", "(x[1] not in {float(n.replace(\",\", \"\")) for n in re.findall(r\"\\d[\\d,]*\", message)}) if named")],
+  // Runs step 2 before checking step 1's answer.
+  ["chaining", "p3", edited("chaining", "p3", "    problems = check(message, x)\n    if problems:\n        return \"to a person\", problems\n    reply = step2(step2_prompt(message, x))", "    reply = step2(step2_prompt(message, x)) if x else None\n    problems = check(message, x)\n    if problems:\n        return \"to a person\", problems")],
+  // A sentence ends only at a full stop.
+  ["chaining", "p3", edited("chaining", "p3", "r\"(?<=[.!?])\\s+\"", "r\"(?<=\\.)\\s+\"")],
+  // Asks for the amount even when there is none.
+  ["chaining", "p3", edited("chaining", "p3", "if x[1] is not None and x[1] not in said:", "if x[1] not in said:")],
+  // Keeps the worst states.
+  ["chaining", "p4", edited("chaining", "p4", "key=lambda c: -value(c[0])", "key=lambda c: value(c[0])")],
+  // The same numbers reached twice count twice.
+  ["chaining", "p4", edited("chaining", "p4", "seen.setdefault(tuple(round(x, 6) for x in n), (n, path + (step,)))", "seen.setdefault(len(seen), (n, path + (step,)))")],
+  // Keeps the first b states found instead of the best b.
+  ["chaining", "p4", edited("chaining", "p4", "level = sorted(seen.values(), key=lambda c: -value(c[0]))[:b]", "level = list(seen.values())[:b]")],
+  // Two numbers left scored by closeness, not by whether they make 24.
+  ["chaining", "p4", edited("chaining", "p4", "if len(nums) == 2:", "if len(nums) == 0:")],
+  // The plain normal interval: zero width at 8 of 8.
+  ["evaluate-prompts", "p1", edited("evaluate-prompts", "p1", "centre = (p + Z * Z / (2 * n)) / (1 + Z * Z / n)\n    half = Z * math.sqrt(p * (1 - p) / n + Z * Z / (4 * n * n)) / (1 + Z * Z / n)", "centre, half = p, Z * math.sqrt(p * (1 - p) / n)")],
+  // Ranks least right first.
+  ["evaluate-prompts", "p1", edited("evaluate-prompts", "p1", "key=lambda r: -r[1]", "key=lambda r: r[1]")],
+  // One-sided p-value.
+  ["evaluate-prompts", "p2", edited("evaluate-prompts", "p2", "min(1.0, 2 * tail)", "tail")],
+  // Not capped at 1: an even split gives more than 1.
+  ["evaluate-prompts", "p2", edited("evaluate-prompts", "p2", "min(1.0, 2 * tail)", "2 * tail")],
+  // Counts every query, not only the ones where the prompts differ.
+  ["evaluate-prompts", "p2", edited("evaluate-prompts", "p2", "n = only_a + only_b", "n = len(a)")],
+  // Unpaired standard error inside the paired interval.
+  ["evaluate-prompts", "p2", edited("evaluate-prompts", "p2", "se = math.sqrt(sum((x - mean) ** 2 for x in d) / (len(d) - 1) / len(d))", "se = math.sqrt(sum(a) / len(a) * (1 - sum(a) / len(a)) / len(a) + sum(b) / len(b) * (1 - sum(b) / len(b)) / len(b))")],
+  // Unpaired resampling that keeps the pairing.
+  ["evaluate-prompts", "p3", edited("evaluate-prompts", "p3", "j = i if paired else rng.choices(range(n), k=n)", "j = i")],
+  // Resampling without replacement: every resample is the same test set.
+  ["evaluate-prompts", "p3", edited("evaluate-prompts", "p3", "i = rng.choices(range(n), k=n)", "i = rng.sample(range(n), n)")],
+  // The 0th and 100th percentiles.
+  ["evaluate-prompts", "p3", edited("evaluate-prompts", "p3", "return diffs[int(0.025 * reps)], diffs[math.ceil(0.975 * reps) - 1]", "return diffs[0], diffs[-1]")],
+  // A tie goes to the last prompt.
+  ["evaluate-prompts", "p4", edited("evaluate-prompts", "p4", "(sum(rows[i][q] for q in dev), -i)", "(sum(rows[i][q] for q in dev), i)")],
+  // Scores the chosen prompt on the half it was chosen on twice.
+  ["evaluate-prompts", "p4", edited("evaluate-prompts", "p4", "sum(rows[best][q] for q in other) / len(other)", "sum(rows[best][q] for q in dev) / len(dev)")],
+  // Bonferroni: every p-value against alpha / m.
+  ["evaluate-prompts", "p4", edited("evaluate-prompts", "p4", "if p > alpha / (len(ps) - i):", "if p > alpha / len(ps):")],
+  // Doesn't stop at the first failure.
+  ["evaluate-prompts", "p4", edited("evaluate-prompts", "p4", "    for i, p in enumerate(sorted(ps)):\n        if p > alpha / (len(ps) - i):\n            return i\n    return len(ps)", "    return sum(p <= alpha / (len(ps) - i) for i, p in enumerate(sorted(ps)))")],
+  // The same variance under both hypotheses.
+  ["evaluate-prompts", "p4", edited("evaluate-prompts", "p4", "z_beta * math.sqrt(d - delta ** 2)", "z_beta * math.sqrt(d)")],
 ];
 
 describe("wrong answers fail", () => {

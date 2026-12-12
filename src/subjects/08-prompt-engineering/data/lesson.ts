@@ -47,11 +47,13 @@ export const M08 = raw as unknown as {
   /** Lesson 5: the 8-ticket extraction recordings (16 combinations × 8 tickets × 4 samples); tokens for some sample-0 runs. */
   extraction: {
     ollama: string;
-    task: { instruction: string; role: string; cot: string; cotSchema: string; fewShot: { text: string; answer: unknown }[]; schema: unknown; tickets: unknown[] };
+    task: { instruction: string; role: string; cot: string; cotSchema: string; fewShot: { text: string; answer: unknown }[]; schema: unknown; tickets: unknown[]; chain: { step2: string } };
     runs: Record<ModelName, Record<string, { out: string[]; et: number[]; ms: number[] }>>;
     steps: Record<ModelName, Record<string, [string, number, [string, number][]][]>>;
     /** Lesson 7: every temperature-0 run (sample 0) per ticket, as [token lengths, token log-probabilities]. */
     lp: Record<ModelName, Record<string, [number[], number[]][]>>;
+    /** Lesson 8: gemma4:12b's two-step chain per ticket (step 1 = r1f1c0s1 sample 0): step 2's prompt and reply, token counts [step 1 prompt, step 1 output, step 2 prompt, step 2 output], each step's ms. */
+    chain: { model: ModelName; prompts: string[]; replies: string[]; tokens: [number, number, number, number][]; ms: [number, number][] };
   };
   /** Lesson 6: GSM8K test problems and worked training examples (text and reference answers; no model answers). */
   gsm8k: { source: string; test: Problem[]; examples: Problem[] };

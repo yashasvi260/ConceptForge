@@ -248,12 +248,13 @@ describe("App shell: module player", () => {
     expect(onCourse()).toBeInTheDocument();
   });
 
-  it.skipIf(!plain)("shows the step's key takeaway when it has one", () => {
-    const withTakeaway = plain!.steps.findIndex((s) => !s.deep && s.keyTakeaway);
-    if (withTakeaway < 0) return;
-    window.location.hash = `#/${plain!.id}/${withTakeaway + 1}`;
+  // Any step that isn't a deep lesson and has a takeaway (it needn't be followed by another such step).
+  const withTakeaway = SUBJECTS.flatMap((sub) => sub.steps.map((st, i) => ({ sub, st, i }))).find(({ st }) => !st.deep && st.keyTakeaway);
+  it.skipIf(!withTakeaway)("shows the step's key takeaway when it has one", () => {
+    const { sub, st, i } = withTakeaway!;
+    window.location.hash = `#/${sub.id}/${i + 1}`;
     render(<App />);
-    expect(screen.getByRole("note", { name: "Key takeaway" })).toHaveTextContent(plain!.steps[withTakeaway]!.keyTakeaway!.replace(/`/g, ""));
+    expect(screen.getByRole("note", { name: "Key takeaway" })).toHaveTextContent(st.keyTakeaway!.replace(/`/g, ""));
   });
 });
 
