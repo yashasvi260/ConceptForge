@@ -20,7 +20,7 @@ interface AppHeaderProps {
 export function AppHeader({ crumb, tabs, mastered, onHome, onOpenSyllabus, theme, onToggleTheme }: AppHeaderProps) {
   return (
     <header className="z-30 border-b border-slate-800/90 bg-slate-900/80 backdrop-blur-md lg:sticky lg:top-0">
-      <div className="mx-auto flex min-h-16 max-w-[1500px] flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
+      <div className="flex min-h-16 w-full flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6 2xl:px-10">
         <div className="flex min-w-0 items-center gap-3">
           <button
             type="button"

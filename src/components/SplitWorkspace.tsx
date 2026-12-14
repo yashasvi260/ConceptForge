@@ -25,7 +25,7 @@ interface SplitWorkspaceProps {
 export function SplitWorkspace({ subject, step, stepIndex, total, isBuilt, onOpenModule, footer, children }: SplitWorkspaceProps) {
   const a = ACCENTS[subject.accent];
   return (
-    <div className="mx-auto grid w-full max-w-[1500px] flex-1 gap-4 px-4 py-4 lg:grid-cols-[minmax(300px,380px)_1fr]">
+    <div className="grid w-full flex-1 gap-4 px-4 py-4 sm:px-6 lg:grid-cols-[minmax(300px,380px)_1fr] 2xl:gap-6 2xl:px-10">
       <aside className="flex flex-col gap-4 lg:sticky lg:top-[80px] lg:max-h-[calc(100vh-150px)] lg:self-start lg:overflow-y-auto">
         <AnimatePresence mode="wait">
           <motion.article

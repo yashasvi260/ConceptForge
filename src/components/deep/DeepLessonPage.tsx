@@ -112,7 +112,7 @@ export function DeepLessonPage({
   const linkBtn = `inline-flex items-center gap-1 rounded-md border ${a.border} px-2.5 py-1 text-xs font-semibold ${a.text} transition hover:bg-slate-800`;
 
   return (
-    <div className="mx-auto grid w-full max-w-[1500px] flex-1 gap-4 px-4 py-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+    <div className="grid w-full flex-1 gap-4 px-4 py-4 sm:px-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] 2xl:grid-cols-[minmax(0,48rem)_minmax(0,1fr)] 2xl:gap-6 2xl:px-10">
       <div className="flex min-w-0 flex-col gap-4">
         <AnimatePresence mode="wait">
           <motion.article

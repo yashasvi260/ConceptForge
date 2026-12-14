@@ -44,7 +44,7 @@ export function CourseOverview({ subjects, progress, onOpenModule }: CourseOverv
   const upNextId = resume?.entry.id;
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+    <div className="w-full space-y-6 px-4 py-6 sm:px-6 lg:px-8 2xl:px-10">
       <section className="rounded-2xl border border-slate-800 bg-slate-900/95 p-6 shadow-xl">
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
           <div className="max-w-2xl space-y-2">
@@ -104,7 +104,7 @@ export function CourseOverview({ subjects, progress, onOpenModule }: CourseOverv
                 {part.completed} / {part.total} modules completed
               </span>
             </div>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 min-[2400px]:grid-cols-5">
               {group.modules.map(({ entry, subject }) => {
                 const status = moduleStatus(subject, progress);
                 const isUpNext = entry.id === upNextId && status.kind !== "complete" && subject !== undefined;
