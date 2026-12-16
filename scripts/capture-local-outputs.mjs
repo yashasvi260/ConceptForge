@@ -32,6 +32,12 @@ const MODULES = {
     packages: { transformers: BASE.transformers, jinja2: "3.1.6" },
     ids: ["chat-templates"],
   },
+  "09": {
+    dir: "src/subjects/09-semantic-search-rag/deep",
+    // pure-Python ranking; ranx scores it (numba, no torch)
+    packages: { ranx: "0.3.21" },
+    ids: ["overlap-ranx"],
+  },
   "02": {
     dir: "src/subjects/02-tokens-embeddings/deep",
     packages: { ...BASE, tokenizers: "0.23.3", tiktoken: "0.14.0" },

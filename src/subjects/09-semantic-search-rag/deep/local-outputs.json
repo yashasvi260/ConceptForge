@@ -1,0 +1,11 @@
+{
+  "overlap-ranx": {
+    "code": "# The lesson's word-overlap ranker on ALL of SQuAD 2.0 dev (1,204 paragraphs, every answerable question), scored by an\n# independent library (ranx). With one relevant paragraph per question, MAP equals MRR: compare the two lines.\nimport json, random, re, urllib.request\nfrom ranx import Qrels, Run, evaluate\n\nURL = \"https://rajpurkar.github.io/SQuAD-explorer/dataset/dev-v2.0.json\"\ndata = json.load(urllib.request.urlopen(URL))[\"data\"]\ndocs, qrels, questions = [], {}, {}\nfor a in data:\n    for p in a[\"paragraphs\"]:\n        pid = f\"p{len(docs)}\"\n        docs.append(p[\"context\"])\n        for q in p[\"qas\"]:\n            if not q[\"is_impossible\"]:\n                questions[q[\"id\"]] = q[\"question\"]\n                qrels[q[\"id\"]] = {pid: 1}\n\nSTOP = set(\"a an the of in on at to for from by with and or is are was were be been do does did what which who whom whose when where why how that this these those it its as than into\".split())\nwords = lambda t: {w for w in re.findall(r\"[a-z0-9]+\", t.lower()) if w not in STOP}\ndoc_words = [words(d) for d in docs]\norder = list(range(len(docs)))\nrandom.Random(9).shuffle(order)\ntiebreak = {d: i / len(docs) for i, d in enumerate(order)}  # below 1, so it only reorders equal scores\n\nrun = {}\nfor qid, text in questions.items():\n    q = words(text)\n    scores = {f\"p{i}\": len(q & w) - tiebreak[i] for i, w in enumerate(doc_words)}\n    run[qid] = dict(sorted(scores.items(), key=lambda kv: -kv[1])[:100])\n\nprint(len(docs), \"paragraphs,\", len(questions), \"answerable questions\")\nres = evaluate(Qrels(qrels), Run(run), [\"hit_rate@1\", \"recall@10\", \"precision@10\", \"mrr\", \"map\", \"ndcg@10\"])\nfor k, v in res.items():\n    print(f\"{k:13s} {v:.3f}\")\n",
+    "output": "1204 paragraphs, 5928 answerable questions\nhit_rate@1    0.701\nrecall@10     0.915\nprecision@10  0.091\nmrr           0.780\nmap           0.780\nndcg@10       0.810",
+    "ranAt": "2026-12-16",
+    "image": "python:3.12-slim",
+    "packages": {
+      "ranx": "0.3.21"
+    }
+  }
+}
