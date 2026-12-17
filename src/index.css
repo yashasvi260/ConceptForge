@@ -3,6 +3,12 @@
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* One step larger than Tailwind's defaults (12/14/16/18px) for easier reading; line heights keep their ratios. */
+  --text-xs: 0.8125rem;
+  --text-sm: 0.9375rem;
+  --text-base: 1.0625rem;
+  --text-lg: 1.1875rem;
 }
 
 :root {
@@ -18,29 +24,31 @@
 }
 
 /*
- * Cream theme: Tailwind 4 builds every colour class from these variables, so remapping the palette here
- * re-themes the whole app. Slate is inverted (950 = page, 50 = darkest ink) on warm paper tones, and the
- * light accent shades used for text on dark panels become their deep shades so they stay readable.
+ * Light theme "Mist" (id "cream", kept so stored preferences still apply): Tailwind 4 builds every colour class from
+ * these variables, so remapping the palette here re-themes the whole app. Slate is inverted (950 = page, 50 = darkest
+ * ink): pale blue-grey cards (900) on a deeper blue-grey page (950), cool slate ink, and the light accent shades used
+ * for text on dark panels become their deep shades so they stay readable. Ink contrast on a card: 300 9.5:1,
+ * 400 6.9:1, 500 5.2:1.
  */
 :root[data-theme="cream"] {
   color-scheme: light;
-  --page-bg: #faf7f0;
-  --page-fg: #2b251d;
-  --stage-bg: #fbf8f1;
-  --grid-line: rgba(120, 100, 70, 0.09);
+  --page-bg: #e3e8ee;
+  --page-fg: #263140;
+  --stage-bg: #f3f5f8;
+  --grid-line: rgba(60, 80, 110, 0.08);
 
-  --color-white: #1f1a14;
-  --color-slate-950: #faf7f0;
-  --color-slate-900: #fdfaf3;
-  --color-slate-800: #e7dece;
-  --color-slate-700: #d4c8b3;
-  --color-slate-600: #8a7d68;
-  --color-slate-500: #6b5f4e;
-  --color-slate-400: #554a3c;
-  --color-slate-300: #3f362b;
-  --color-slate-200: #3b3329;
-  --color-slate-100: #2c261e;
-  --color-slate-50: #1f1a14;
+  --color-white: #1b2430;
+  --color-slate-950: #e3e8ee;
+  --color-slate-900: #f3f5f8;
+  --color-slate-800: #d3dae3;
+  --color-slate-700: #bcc6d2;
+  --color-slate-600: #7f8b9b;
+  --color-slate-500: #5d6878;
+  --color-slate-400: #4a5566;
+  --color-slate-300: #334155;
+  --color-slate-200: #263140;
+  --color-slate-100: #212a36;
+  --color-slate-50: #1b2430;
 
   --color-cyan-100: #164e63; --color-cyan-200: #155e75; --color-cyan-300: #0e7490; --color-cyan-400: #0e7490; --color-cyan-500: #0e7490; --color-cyan-600: #155e75;
   --color-sky-100: #0c4a6e; --color-sky-200: #075985; --color-sky-300: #0369a1; --color-sky-400: #0369a1; --color-sky-500: #0284c7; --color-sky-600: #0369a1;

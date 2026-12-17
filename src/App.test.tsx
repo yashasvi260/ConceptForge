@@ -127,7 +127,7 @@ describe("App shell: course overview", () => {
     expect(document.documentElement.dataset.theme).toBe("cream");
     await userEvent.click(screen.getByRole("button", { name: "Switch to dark theme" }));
     expect(document.documentElement.dataset.theme).toBe("dark");
-    await userEvent.click(screen.getByRole("button", { name: "Switch to cream theme" }));
+    await userEvent.click(screen.getByRole("button", { name: "Switch to light theme" }));
     expect(document.documentElement.dataset.theme).toBe("cream");
   });
 

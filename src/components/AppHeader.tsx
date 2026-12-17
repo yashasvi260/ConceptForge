@@ -99,8 +99,8 @@ export function AppHeader({ crumb, tabs, mastered, onHome, onOpenSyllabus, theme
             type="button"
             onClick={onToggleTheme}
             onMouseDown={(e) => e.preventDefault()}
-            aria-label={theme === "cream" ? "Switch to dark theme" : "Switch to cream theme"}
-            title={theme === "cream" ? "Dark theme" : "Cream theme"}
+            aria-label={theme === "cream" ? "Switch to dark theme" : "Switch to light theme"}
+            title={theme === "cream" ? "Dark theme" : "Light theme"}
             className="rounded-xl border border-slate-700 bg-slate-800/90 p-2 text-slate-200 transition hover:bg-slate-700"
           >
             {theme === "cream" ? <Moon size={16} /> : <Sun size={16} />}

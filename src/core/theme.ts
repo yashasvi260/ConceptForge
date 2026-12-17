@@ -1,4 +1,4 @@
-/** Colour theme: "cream" (light, warm paper) or "dark". Stored per browser; cream is the default. */
+/** Colour theme: "cream" (light "Mist": blue-grey cards and page) or "dark". Stored per browser; cream is the default. */
 export type Theme = "cream" | "dark";
 
 export const THEME_KEY = "conceptforge:theme:v1";
