@@ -11,6 +11,10 @@
   --page-fg: #e2e8f0;
   --stage-bg: #070b14;
   --grid-line: rgba(51, 65, 85, 0.16);
+
+  /* Muted text shades lifted so captions and hints pass WCAG AA (500: 6.3:1 on the page). */
+  --color-slate-500: #8391a7;
+  --color-slate-600: #64748b;
 }
 
 /*
@@ -20,20 +24,20 @@
  */
 :root[data-theme="cream"] {
   color-scheme: light;
-  --page-bg: #f7f2e7;
+  --page-bg: #faf7f0;
   --page-fg: #2b251d;
   --stage-bg: #fbf8f1;
   --grid-line: rgba(120, 100, 70, 0.09);
 
   --color-white: #1f1a14;
-  --color-slate-950: #f7f2e7;
+  --color-slate-950: #faf7f0;
   --color-slate-900: #fdfaf3;
   --color-slate-800: #e7dece;
   --color-slate-700: #d4c8b3;
-  --color-slate-600: #a99c86;
-  --color-slate-500: #857762;
-  --color-slate-400: #675b4a;
-  --color-slate-300: #4e4437;
+  --color-slate-600: #8a7d68;
+  --color-slate-500: #6b5f4e;
+  --color-slate-400: #554a3c;
+  --color-slate-300: #3f362b;
   --color-slate-200: #3b3329;
   --color-slate-100: #2c261e;
   --color-slate-50: #1f1a14;
