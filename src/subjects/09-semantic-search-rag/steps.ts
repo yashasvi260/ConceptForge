@@ -17,4 +17,18 @@ export const steps: LessonStep[] = [
     callout: "MRR = mean of 1 / rank of the first relevant document",
     view: "task-ranking",
   },
+  {
+    id: "bm25",
+    deep: true,
+    title: "BM25: lexical search done properly",
+    summary: "Weight rare words up, let repeats count with diminishing returns, and stop long paragraphs winning by length. Build BM25 from an inverted index and measure each idea.",
+    body: [
+      "**idf** weights each shared word by how rare it is; **k1** lets repeated words count, but less each time; **b** divides by paragraph length. On our 500 questions they take MRR from word overlap's 0.791 to 0.841, 0.850 and 0.874.",
+      "BM25 beats word overlap at rank 1 on 69 questions and loses on 12 (McNemar p = 7.0e-11). Tuning k1 and b on half the questions gains 0.001 on the other half. What it can't fix: *Norman* against *Normans*.",
+    ],
+    tryIt: "Type your own query and drag k1 and b: watch which paragraph comes first and why.",
+    keyTakeaway: "BM25 = Σ idf × saturated tf ÷ length; start from k1 = 1.2, b = 0.75, compare rankers question by question, and tune only on held-out data.",
+    callout: "Σ idf(t) · tf·(k1+1) / (tf + k1·(1 − b + b·|d|/avgdl))",
+    view: "bm25-terms",
+  },
 ];

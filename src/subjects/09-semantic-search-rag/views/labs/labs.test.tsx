@@ -4,6 +4,7 @@ import { Stage } from "../../Stage";
 import {
   averagePrecision, FEATURED, ndcgAt, overlap, precisionAt, QUERIES, randomExpected, recallAt, reciprocalRank, wilson, type TieMode,
 } from "../../data/lesson";
+import { AVGDL, BM25, bm25Scores, cell, INDEX, rankOf, rankOrder } from "../../data/bm25";
 import { content } from "../../deep";
 import { steps } from "../../steps";
 
@@ -79,5 +80,44 @@ describe("Module 09 labs", () => {
     expect(status()).toHaveTextContent("between 0.898 and 0.984");
     fireEvent.click(screen.getByRole("radio", { name: "for the gold" }));
     expect(status()).toHaveTextContent("recall@10 0.984");
+  });
+});
+
+describe("BM25 in the browser matches the Python recording", () => {
+  it("every question's gold rank and top 10 at the defaults", () => {
+    QUERIES.forEach((q, i) => {
+      const s = bm25Scores(q.q);
+      const row = BM25.rows[i]!;
+      expect(rankOf(s, q.gold), q.q).toBe(row.goldRank);
+      expect(rankOrder(s).slice(0, 10), q.q).toEqual(row.top);
+    });
+  });
+  it.each([[0, 0.75], [1.2, 0], [5, 1]] as const)("grid cell k1 = %s, b = %s", (k1, b) => {
+    const ranks = QUERIES.map((q) => rankOf(bm25Scores(q.q, k1, b), q.gold));
+    const c = cell(k1, b);
+    expect(ranks.filter((r) => r === 1).length).toBe(c.all.hit1);
+    expect(ranks.filter((r) => r <= 10).length).toBe(c.all.hit10);
+    expect(ranks.reduce((s, r) => s + 1 / r, 0)).toBeCloseTo(c.all.rr, 5);
+  });
+  it("index statistics", () => {
+    expect(INDEX.size).toBe(BM25.nTerms);
+    expect(AVGDL).toBeCloseTo(BM25.avgdl, 9);
+  });
+});
+
+describe("Module 09 BM25 labs", () => {
+  it("terms lab: Hobson goes from 3rd to 1st, and a typed query works", () => {
+    open("bm25-terms");
+    expect(status()).toHaveTextContent("rank 1 with BM25, rank 3 with lesson 1's word overlap");
+    fireEvent.change(screen.getByRole("textbox", { name: "Your own query" }), { target: { value: "independance of the colonies" } });
+    expect(status()).toHaveTextContent("2 query terms after stop words; 1 appear in no paragraph");
+  });
+  it("curves lab: default saturation", () => {
+    open("bm25-curves");
+    expect(status()).toHaveTextContent("a second occurrence adds 0.38");
+  });
+  it("grid lab: tuned on A, reported on B", () => {
+    open("bm25-grid");
+    expect(status()).toHaveTextContent("Chosen on half A, k1 = 1.5, b = 0.75 scores 0.865 on half B; the defaults score 0.864 there.");
   });
 });

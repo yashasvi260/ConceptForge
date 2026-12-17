@@ -103,3 +103,12 @@ licence that allows it. Candidates:
   ranker on all of SQuAD 2.0 dev scored with ranx 0.3.21 (MAP = MRR = 0.780). Sources for lesson 1: Järvelin &
   Kekäläinen 2002 (nDCG), Buckley & Voorhees 2004 (incomplete judgments), Lee, Chang & Toutanova 2019 (SQuAD's
   word-overlap bias for retrieval).
+- **Lesson 2 `bm25` built (2026-12-16).** BM25 with Lucene's idf and the classic (k1 + 1) factor, each distinct query
+  word once, computed as idf × (tf part) everywhere so exact ties stay exact (the k1 = 0 row moved 0.840 → 0.841 when
+  this was fixed). Measured on the 500 questions: word overlap MRR 0.791 → + idf (k1 = 0) 0.841 → + tf (k1 1.2, b 0)
+  0.850 → + length (b 0.75) 0.874; hit@1 0.822; gold ties 4 (vs 175). Paired vs word overlap: hit@1 69 vs 12,
+  exact McNemar p = 7.0e-11. Tuned on half A over a 10 × 5 grid: k1 1.5, b 0.75 gives 0.865 on half B vs the
+  defaults' 0.864. A crude plural fix lowers MRR to 0.872. 16 questions miss the top 10, mostly vocabulary mismatch.
+  Our scores equal bm25s 0.2.14 (method lucene) × (k1 + 1) on all 500 top scores; "Run it locally" runs bm25s on all
+  of SQuAD dev (MRR 0.863 Lucene idf, 0.864 Robertson idf, 0.856 with b = 0). Sources: Robertson & Zaragoza 2009,
+  Manning et al. IR book §11.4.3. The labs compute BM25 live in JS, pinned to the Python ranks for all 500 questions.

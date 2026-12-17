@@ -124,6 +124,22 @@ const WRONG: [step: string, part: string, code: string][] = [
   ["search-task", "p3", edited("search-task", "p3", " if t not in STOP}", "}")],
   // Not lower-cased: capitalised words (Warsaw, Sigismund) never match.
   ["search-task", "p3", edited("search-task", "p3", "re.findall(r\"[a-z0-9]+\", text.lower())", "re.findall(r\"[a-z0-9]+\", text)")],
+  // idf: Robertson's original form (negative for common words).
+  ["bm25", "p1", edited("bm25", "p1", "math.log(1 + (N - df + 0.5) / (df + 0.5))", "math.log((N - df + 0.5) / (df + 0.5))")],
+  // df from total occurrences instead of documents.
+  ["bm25", "p1", edited("bm25", "p1", "    df = len(INDEX.get(term, {}))", "    df = sum(INDEX.get(term, {}).values())")],
+  // Each occurrence counted as 1: no term frequencies.
+  ["bm25", "p1", edited("bm25", "p1", "postings[i] = postings.get(i, 0) + 1", "postings[i] = 1")],
+  // No saturation: plain tf.
+  ["bm25", "p2", edited("bm25", "p2", "scores[i] += w * (tf * (k1 + 1) / (tf + k1 * norm))", "scores[i] += w * (tf / norm)")],
+  // Length factor upside down: long paragraphs favoured.
+  ["bm25", "p2", edited("bm25", "p2", "norm = 1 - b + b * len(DOCS[i]) / AVGDL", "norm = 1 - b + b * AVGDL / len(DOCS[i])")],
+  // Repeated question words counted once per repetition.
+  ["bm25", "p2", edited("bm25", "p2", "for t in sorted(set(tokens(question))):", "for t in tokens(question):")],
+  // Tuned on half B (the held-out half).
+  ["bm25", "p3", edited("bm25", "p3", "key=lambda kb: mrr(A, *kb))", "key=lambda kb: mrr(B, *kb))")],
+  // Reports the tuned half's score as the held-out score.
+  ["bm25", "p3", edited("bm25", "p3", "return (k1, b), mrr(A, k1, b), mrr(B, k1, b)", "return (k1, b), mrr(A, k1, b), mrr(A, k1, b)")],
   // Lowest score first.
   ["search-task", "p3", edited("search-task", "p3", "(-scores[i], POS[i])", "(scores[i], POS[i])")],
 ];
