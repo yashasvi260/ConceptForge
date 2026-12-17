@@ -1,12 +1,13 @@
 // @vitest-environment node
-import { loadPyodide, type PyodideInterface } from "pyodide";
+import type { PyodideInterface } from "pyodide";
 import { beforeAll, describe, expect, it } from "vitest";
-import { MAX_OUTPUT, PYODIDE_CDN, type RunRequest } from "./program";
+import { MAX_OUTPUT, type RunRequest } from "./program";
+import { loadNodePyodide } from "./nodePyodide";
 import { runInPyodide } from "./runCore";
 
 let py: PyodideInterface;
 beforeAll(async () => {
-  py = await loadPyodide({ packageBaseUrl: PYODIDE_CDN });
+  py = await loadNodePyodide();
 }, 120_000);
 
 const CHECK_X = `def check_x_is_two(ns):\n    assert ns["x"] == 2, "x should be 2"\n`;

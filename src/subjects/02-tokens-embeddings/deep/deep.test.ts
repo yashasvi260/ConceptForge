@@ -4,10 +4,10 @@
  * untouched starter fails them cleanly, and every worked-example table is exactly what its script prints.
  * Runs real Python (Pyodide, same release as the page).
  */
-import { loadPyodide, type PyodideInterface } from "pyodide";
+import type { PyodideInterface } from "pyodide";
 import { beforeAll, describe, expect, it } from "vitest";
 import { validateDeep } from "../../../core/deep";
-import { PYODIDE_CDN } from "../../../py/program";
+import { loadNodePyodide } from "../../../py/nodePyodide";
 import { runInPyodide } from "../../../py/runCore";
 import { encodeBpe, trainBpe } from "../bpe";
 import { steps } from "../steps";
@@ -22,7 +22,7 @@ const WORKED = import.meta.glob("./worked/*.py", { query: "?raw", import: "defau
 
 let py: PyodideInterface;
 beforeAll(async () => {
-  py = await loadPyodide({ packageBaseUrl: PYODIDE_CDN });
+  py = await loadNodePyodide();
   await py.loadPackage("numpy", { messageCallback: () => {} });
 }, 180_000);
 
