@@ -45,4 +45,18 @@ export const steps: LessonStep[] = [
     callout: "score(q, d) = cos(q, d) = q · d  (unit vectors)",
     view: "dense-search",
   },
+  {
+    id: "chunking",
+    deep: true,
+    title: "Chunking long documents",
+    summary: "Cut whole articles into chunks: fixed windows, overlap, sentences, paragraphs, titles. Judge a chunk by whether it holds the answer, and compare settings at the word budget a prompt can hold.",
+    body: [
+      "One vector per article finds the right article but can't deliver the answer: the smallest is 2,322 words, and MiniLM reads about 194. Chunk it. Without overlap, 64-word chunks cut 10 answers in two; 25% overlap fixes all of them and finds 43 more answers within 512 words (p = 0.00015).",
+      "By hit@5 the biggest chunks look best, because five of them are more text. At a fixed 512-word budget small overlapping chunks lead (dense 0.914) and 256-word chunks fall to 0.682. SQuAD's own paragraphs are as good as any (p = 0.13); titles in front made no difference here.",
+    ],
+    tryIt: "Find the boundary that cuts the norm question's answer, fix it with overlap, then switch the measure from hit@5 to a 512-word budget and watch the winner change.",
+    keyTakeaway: "Chunk to what your embedding model reads whole, keep answers whole with overlap or sentence boundaries, and compare chunkings at a fixed budget, question by question.",
+    callout: "step = round(size · (1 − overlap)); compare within B words, not top k chunks",
+    view: "chunk-view",
+  },
 ];

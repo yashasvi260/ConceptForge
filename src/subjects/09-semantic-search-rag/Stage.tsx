@@ -1,5 +1,6 @@
 import type { StageProps } from "../../core/types";
 import { CurvesLab, GridLab, TermsLab } from "./views/labs/Bm25Labs";
+import { BudgetLab, ChunkViewLab, ShapeLab } from "./views/labs/ChunkingLabs";
 import { CompareLab, SearchLab, UnanswerableLab } from "./views/labs/DenseLabs";
 import { MetricsLab, RankersLab, RankingLab } from "./views/labs/SearchTaskLabs";
 
@@ -8,6 +9,7 @@ const LABS: Record<string, () => React.JSX.Element> = {
   "task-ranking": RankingLab, "task-metrics": MetricsLab, "task-rankers": RankersLab,
   "bm25-terms": TermsLab, "bm25-curves": CurvesLab, "bm25-grid": GridLab,
   "dense-search": SearchLab, "dense-compare": CompareLab, "dense-unanswerable": UnanswerableLab,
+  "chunk-view": ChunkViewLab, "chunk-budget": BudgetLab, "chunk-shape": ShapeLab,
 };
 
 export function Stage({ step }: StageProps) {

@@ -147,7 +147,153 @@ for q, qv in zip(squad["noAnswer"], N_VEC):
     src = int(q["doc"])
     no_answer.append({"q": q["question"], "doc": src, "top": order[:3], "topScores": [round(sc[i], 4) for i in order[:3]],
                       "srcRank": order.index(src) + 1})
+# ---- Lesson 4: chunking. The 10 articles become long documents (paragraphs joined by a newline) and chunkers cut them
+# again. A chunk is a hit when it contains a whole answer at the gold position (character offsets, not string match:
+# 41% of answers' text also occurs elsewhere). BM25 here; dense rankings come from scripts/make-m09-chunk-vectors.mjs,
+# which embeds the chunks this script writes to .cache/m09-chunks.json (run this script, then that one, then this again).
+articles, para_start = [], {}
+for i, d in enumerate(docs):
+    if not articles or articles[-1]["title"] != d["title"]:
+        articles.append({"title": d["title"], "text": ""})
+    art = articles[-1]
+    if art["text"]:
+        art["text"] += "\n"
+    para_start[i] = (len(articles) - 1, len(art["text"]))
+    art["text"] += d["text"]
+# Each answerable question's gold answers as (article, start, end) in article characters.
+gold_spans = []
+for q in queries:
+    a_i, off = para_start[int(q["doc"])]
+    gold_spans.append([(a_i, off + a["start"], off + a["start"] + len(a["text"])) for a in q["answers"]])
+
+WORD = re.compile(r"\S+")
+def fixed_chunks(text, size, overlap):
+    """Windows of `size` words; each starts size × (1 − overlap) words after the last. (start, end) in characters."""
+    w = [m.span() for m in WORD.finditer(text)]
+    step = max(1, round(size * (1 - overlap)))
+    out = []
+    for s0 in range(0, len(w), step):
+        out.append((w[s0][0], w[min(s0 + size, len(w)) - 1][1]))
+        if s0 + size >= len(w):
+            break
+    return out
+SENT = re.compile(r"[^\s].*?(?:[.!?](?=\s|$)|$)", re.S)
+def sentences(text):
+    """Naive split after . ! or ? followed by whitespace, and at newlines. Abbreviations (St. Paul) split wrongly."""
+    out = []
+    for line_m in re.finditer(r"[^\n]+", text):
+        for m in SENT.finditer(line_m.group()):
+            out.append((line_m.start() + m.start(), line_m.start() + m.end()))
+    return out
+def sentence_chunks(text, size):
+    """Whole sentences packed in order while the chunk stays within `size` words; a longer sentence is a chunk alone."""
+    out, cur, n = [], None, 0
+    for st, en in sentences(text):
+        k = len(WORD.findall(text[st:en]))
+        if cur and n + k > size:
+            out.append(cur); cur, n = None, 0
+        cur = (cur[0], en) if cur else (st, en)
+        n += k
+    if cur:
+        out.append(cur)
+    return out
+def paragraph_chunks(a_i):
+    return [(off, off + len(docs[i]["text"])) for i, (aa, off) in para_start.items() if aa == a_i]
+
+CHUNKINGS = [{"id": f"fixed-{n}-{int(o * 100)}", "kind": "fixed", "size": n, "overlap": o} for n in (32, 64, 128, 256) for o in (0, 0.25, 0.5)]
+CHUNKINGS += [{"id": f"sent-{n}", "kind": "sentences", "size": n, "overlap": 0} for n in (64, 128, 256)]
+CHUNKINGS += [{"id": "para", "kind": "paragraphs", "size": None, "overlap": 0}, {"id": "article", "kind": "articles", "size": None, "overlap": 0}]
+# The article title in front of every chunk ("Warsaw: ..."), tried on three of them.
+TITLED = ["fixed-64-0", "fixed-128-0", "para"]
+def chunk_spans(c):
+    """[(article, start, end)] over all 10 articles, in order."""
+    out = []
+    for a_i, art in enumerate(articles):
+        t = art["text"]
+        sp = (fixed_chunks(t, c["size"], c["overlap"]) if c["kind"] == "fixed" else sentence_chunks(t, c["size"]) if c["kind"] == "sentences"
+              else paragraph_chunks(a_i) if c["kind"] == "paragraphs" else [(0, len(t))])
+        out += [(a_i, st, en) for st, en in sp]
+    return out
+def chunk_text(ch, titled=False):
+    a_i, st, en = ch
+    return (articles[a_i]["title"] + ": " if titled else "") + articles[a_i]["text"][st:en]
+def is_hit(ch, spans):
+    return any(ch[0] == a and ch[1] <= s0 and e0 <= ch[2] for a, s0, e0 in spans)
+
+BUDGETS = [128, 256, 512, 1024]
+def evaluate(order_per_q, chunks):
+    """First-hit rank (0 = none in the list) and, per word budget, whether a hit is among the top chunks that fit.
+    Chunks are taken in rank order while the words passed on stay within the budget: a chunk longer than the budget
+    never fits (a whole article can't be passed in 1,024 words)."""
+    lens = [len(WORD.findall(articles[a]["text"][s0:e0])) for a, s0, e0 in chunks]
+    out = []
+    for order, spans in zip(order_per_q, gold_spans):
+        first = next((r + 1 for r, c in enumerate(order) if is_hit(chunks[c], spans)), 0)
+        bud = []
+        for B in BUDGETS:
+            used, ok = 0, False
+            for r, c in enumerate(order):
+                if used + lens[c] > B:
+                    break
+                used += lens[c]
+                if is_hit(chunks[c], spans):
+                    ok = True
+                    break
+            bud.append(ok)
+        out.append({"first": first, "budget": bud})
+    return out, lens
+
+def bm25_rank(chunk_texts, k1=1.2, b=0.75, depth=50):
+    toks = [[t for t in tokens(x) if t not in STOP] for x in chunk_texts]
+    avg = sum(map(len, toks)) / len(toks)
+    idx = {}
+    for i, ts in enumerate(toks):
+        for t in ts:
+            idx.setdefault(t, {}).setdefault(i, 0)
+            idx[t][i] += 1
+    n = len(toks)
+    res = []
+    for q in queries:
+        sc = [0.0] * n
+        for t in sorted(content_words(q["question"])):
+            p = idx.get(t, {})
+            w = math.log(1 + (n - len(p) + 0.5) / (len(p) + 0.5))
+            for i, tf in p.items():
+                sc[i] += w * (tf * (k1 + 1) / (tf + k1 * (1 - b + b * len(toks[i]) / avg)))
+        res.append(sorted(range(n), key=lambda i: (-sc[i], i))[:depth])  # ties: earlier chunk first
+    return res
+
+CACHE = ROOT / ".cache"
+CACHE.mkdir(exist_ok=True)
+all_chunks = {c["id"]: chunk_spans(c) for c in CHUNKINGS}
+(CACHE / "m09-chunks.json").write_text(json.dumps({
+    "configs": [{"id": c["id"] + ("+title" if t else ""), "texts": [chunk_text(ch, t) for ch in all_chunks[c["id"]]]}
+                for c in CHUNKINGS for t in ([False, True] if c["id"] in TITLED else [False])],
+    "queries": [q["question"] for q in queries],
+}))
+dense_cache = CACHE / "m09-chunk-rankings.json"
+dense_rank = json.loads(dense_cache.read_text()) if dense_cache.exists() else None
+
+chunking = []
+for c in CHUNKINGS:
+    ch = all_chunks[c["id"]]
+    for titled in ([False, True] if c["id"] in TITLED else [False]):
+        cid = c["id"] + ("+title" if titled else "")
+        texts = [chunk_text(x, titled) for x in ch]
+        bm, lens = evaluate(bm25_rank(texts), ch)
+        dn = evaluate(dense_rank["rankings"][cid], ch)[0] if dense_rank and cid in dense_rank["rankings"] else None
+        cut = sum(not any(is_hit(x, spans) for x in ch) for spans in gold_spans)
+        chunking.append({**c, "id": cid, "titled": titled, "nChunks": len(ch), "words": sum(lens),
+                         "overModel": dense_rank["truncated"][cid] if dense_rank else None,
+                         "meanWords": round(sum(lens) / len(lens), 1), "cut": cut,
+                         "bm25": [[r["first"], *map(int, r["budget"])] for r in bm],
+                         "dense": [[r["first"], *map(int, r["budget"])] for r in dn] if dn else None})
+    print("chunking", c["id"], len(ch), "chunks", "cut", chunking[-1]["cut"])
+
 out = {
+    "chunking": {"budgets": BUDGETS, "titled": TITLED, "denseModel": dense_rank["model"] if dense_rank else None,
+                 "articles": [{"title": a["title"], "words": len(WORD.findall(a["text"]))} for a in articles],
+                 "goldSpans": gold_spans, "settings": chunking},
     "bm25": {"k1": 1.2, "b": 0.75, "avgdl": avgdl, "nTerms": len(index), "K1S": K1S, "BS": BS,
              "grid": grid, "rows": bm25_rows,
              "stripS": {"hit1": sum(r == 1 for r in s_ranks), "hit10": sum(r <= 10 for r in s_ranks), "rr": round(sum(1 / r for r in s_ranks), 6)}},

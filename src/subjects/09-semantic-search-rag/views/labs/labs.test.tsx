@@ -6,6 +6,7 @@ import {
 } from "../../data/lesson";
 import { AVGDL, BM25, bm25Scores, cell, INDEX, rankOf, rankOrder } from "../../data/bm25";
 import { BM25_RANKS, DENSE, DENSE_RANKS, denseScores, vectors } from "../../data/dense";
+import { ARTICLES, CHUNKING, cutCount, hitAt, SETTING, settingLabel, within } from "../../data/chunking";
 import { content } from "../../deep";
 import { steps } from "../../steps";
 
@@ -172,5 +173,43 @@ describe("Module 09 dense labs", () => {
     expect(cut).toBeCloseTo(0.515, 3);
     fireEvent.change(screen.getByRole("slider", { name: "Refuse below this top cosine" }), { target: { value: "0.52" } });
     expect(status()).toHaveTextContent(/Refusing below 0\.52 turns away \d+ of 100 unanswerable questions and \d+ of 500 answerable ones/);
+  });
+});
+
+describe("chunking in the browser matches the Python recording", () => {
+  it("10 articles with the recorded word counts", () => {
+    expect(ARTICLES.map((a) => a.text.split(/\s+/).filter(Boolean).length)).toEqual(CHUNKING.articles.map((a) => a.words));
+  });
+  it.each(CHUNKING.settings.filter((s) => !s.titled && s.kind !== "articles").map((s) => [s.id, s] as const))("%s: chunk and cut counts", (_id, s) => {
+    const kind = s.kind as "fixed" | "sentences" | "paragraphs";
+    expect(cutCount(kind, s.size ?? 0, s.overlap)).toEqual({ cut: s.cut, nChunks: s.nChunks });
+  });
+  it("reproduces the worked budget table", () => {
+    const t = content.lessons.chunking!.worked.find((w) => w.kind === "table" && w.caption === "Hit@5 against hits within a 512-word budget");
+    if (!t || t.kind !== "table") throw new Error("no table");
+    for (const row of t.rows) {
+      const s = CHUNKING.settings.find((x) => !x.titled && settingLabel(x) === row[0])!;
+      expect(row.slice(1), String(row[0])).toEqual([r3(hitAt(s.bm25, 5)), r3(hitAt(s.dense, 5)), r3(within(s.bm25, 512)), r3(within(s.dense, 512))]);
+    }
+  });
+});
+
+describe("Module 09 chunking labs", () => {
+  it("chunk view: the norm answer is cut at 64 words without overlap and whole with 25%", () => {
+    open("chunk-view");
+    expect(status()).toHaveTextContent("No chunk holds the whole answer: it is cut in two. Over all 500 questions this setting makes 640 chunks and cuts 10 answers.");
+    fireEvent.change(screen.getByRole("slider", { name: "Overlap" }), { target: { value: "0.25" } });
+    expect(status()).toHaveTextContent("1 chunk holds the whole answer. Over all 500 questions this setting makes 849 chunks and cuts 0 answers.");
+  });
+  it("budget lab: the winner changes with the measure", () => {
+    open("chunk-budget");
+    expect(status()).toHaveTextContent("Best by answers within 512 words with dense search: 32 words, 50% overlap (0.920).");
+    fireEvent.click(screen.getByRole("radio", { name: "hit@5" }));
+    expect(status()).toHaveTextContent("Best by hit@5 with dense search: whole articles (0.962).");
+    expect(SETTING.get("article")!.dense.every((r) => r[4] === 0)).toBe(true);
+  });
+  it("shape lab lists every untitled setting", () => {
+    open("chunk-shape");
+    expect(screen.getByRole("table", { name: "Settings" }).querySelectorAll("tbody tr")).toHaveLength(17);
   });
 });

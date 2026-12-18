@@ -64,4 +64,22 @@ export const challenges: ChallengeItem[] = [
     explanation: "The AUC of the top cosine is 0.665. Refusing half the unanswerable questions also refuses 135 of 500 answerable ones. Similarity measures topic, not whether the text answers.",
     relatedStepId: "dense",
   },
+  {
+    id: "chunk-hitk",
+    prompt: "You compare chunk sizes by hit@5 and 256-word chunks win. What's the catch?",
+    options: ["None: hit@5 is the standard measure", "Five 256-word chunks are 1,280 words; at an equal word budget, smaller chunks deliver the answer more often", "256 is too small", "hit@5 can't be computed for chunks"],
+    correctIndex: 1,
+    hint: "How much text does each setting pass on?",
+    explanation: "hit@k fixes the number of chunks, so bigger chunks win by returning more text. Within 512 words dense search scores 0.914 with 64-word overlapping chunks and 0.682 with 256-word chunks.",
+    relatedStepId: "chunking",
+  },
+  {
+    id: "chunk-judge",
+    prompt: "After chunking, how should you decide whether a retrieved chunk is a hit?",
+    options: ["It contains the answer's text anywhere", "It holds the whole answer at its recorded position", "It comes from the right article", "Its cosine is above 0.5"],
+    correctIndex: 1,
+    hint: "41% of answers' text also appears elsewhere in these articles.",
+    explanation: "String matching would credit chunks that merely mention the same words; the right article alone is too coarse. Judging by position works for any chunker without new relevance judgments.",
+    relatedStepId: "chunking",
+  },
 ];

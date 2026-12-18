@@ -156,6 +156,20 @@ const WRONG: [step: string, part: string, code: string][] = [
   ["dense", "p3", edited("dense", "p3", "(Q @ DOCS.T).max(axis=1)", "(Q @ DOCS.T).mean(axis=1)")],
   // Ties counted as wins.
   ["dense", "p3", edited("dense", "p3", "(a > u) + 0.5 * (a == u)", "(a >= u)")],
+  // Windows step by the full size: overlap ignored.
+  ["chunking", "p1", edited("chunking", "p1", "    step = max(1, round(size * (1 - overlap)))", "    step = size")],
+  // Last window dropped when it would run past the end.
+  ["chunking", "p1", edited("chunking", "p1", "        chunks.append((words[s0][0], words[min(s0 + size, len(words)) - 1][1]))", "        if s0 + size > len(words):\n            break\n        chunks.append((words[s0][0], words[s0 + size - 1][1]))")],
+  // Any overlap with the answer counts as a hit.
+  ["chunking", "p1", edited("chunking", "p1", "chunk[1] <= s and e <= chunk[2]", "chunk[1] < e and s < chunk[2]")],
+  // Sentences added before checking the limit: chunks run over it.
+  ["chunking", "p2", edited("chunking", "p2", "        if cur and n + k > size:", "        if cur and n > size:")],
+  // A chunk that doesn't fit is skipped and the next one tried.
+  ["chunking", "p3", edited("chunking", "p3", "        if used + lengths[c] > budget:\n            break", "        if used + lengths[c] > budget:\n            continue")],
+  // The first chunk is always passed on, whatever its length.
+  ["chunking", "p3", edited("chunking", "p3", "        if used + lengths[c] > budget:", "        if out and used + lengths[c] > budget:")],
+  // hit@k counting "no hit in the top 50" (rank 0) as a hit.
+  ["chunking", "p3", edited("chunking", "p3", "sum(0 < r[0] <= k for r in rows)", "sum(r[0] <= k for r in rows)")],
   // Refuses at or below the cut instead of below it.
   ["dense", "p3", edited("dense", "p3", "sum(s < cut for s in scores)", "sum(s <= cut for s in scores)")],
 ];

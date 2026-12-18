@@ -132,3 +132,22 @@ licence that allows it. Candidates:
   lexical overlap ... gives BM25 a clear advantage"), Thakur et al. 2021 ("BM25 is a robust baseline"). The labs rank
   with the stored vectors in JS, pinned to the Python ranks for all 500 questions; a typed query loads MiniLM only
   when asked.
+- **Lesson 4 `chunking` built (2026-12-18).** The 10 articles become long texts (paragraphs joined by a newline,
+  2,322–6,172 words, 40,681 in all) and the data script cuts them: fixed windows of 32/64/128/256 words with 0/25/50%
+  overlap, whole sentences packed up to 64/128/256 words (naive splitter: *St.*, *U.S.*, *e.g.* end sentences),
+  SQuAD's paragraphs, whole articles; the title in front of each chunk for fixed 64/0, fixed 128/0 and paragraphs.
+  A chunk is a hit when it holds a whole answer at its position (article character offsets). Pipeline: the data script
+  writes `.cache/m09-chunks.json`; `scripts/make-m09-chunk-vectors.mjs` embeds every chunk and question with the site's
+  MiniLM (one text at a time) and writes each question's top 50 chunks per setting to `.cache/m09-chunk-rankings.json`;
+  the data script, run again, scores them (BM25 is computed in the script). Only per-question results ship. Budget
+  rule: chunks in rank order while the words stay within the budget; a chunk longer than the budget never fits (an
+  earlier "at least one chunk" rule credited whole articles at 128 words and was dropped). Findings: whole articles,
+  right article first BM25 0.946 / dense 0.780, but 0 answers within 1,024 words. Answers cut without overlap: 23 at
+  32 words, 10 at 64, 5 at 128, 2 at 256; 0 with any overlap or with sentences. hit@5 favours big chunks (dense best:
+  whole articles 0.962); within 512 words small overlapping chunks lead (dense 32/50 0.920, 64/25 0.914; 256/0 0.682,
+  156 of its 165 chunks longer than MiniLM reads). Paired at 512 words (dense): 64/25 vs 64/0 43–14, p = 0.00015;
+  vs SQuAD paragraphs 33–21, p = 0.13 (not significant); vs 256/0 126–10. Title in front: no consistent effect
+  (MRR 0.660→0.672, 0.706→0.695, 0.804→0.793). "Run it locally" (sentence-transformers, all 35 dev articles, 5,928
+  questions): within 512 words 64/25 0.883, 64/0 0.840, 128/0 0.795, 256/0 0.632, paragraphs 0.854. Sources checked
+  against the PDFs: Karpukhin et al. 2020 (disjoint 100-word passages, title prepended), Lewis et al. 2020 (disjoint
+  100-word chunks).
