@@ -46,4 +46,22 @@ export const challenges: ChallengeItem[] = [
     explanation: "Lexical search only matches identical terms. Different word forms and synonyms need stemming, or meaning-based (dense) retrieval, which is lesson 3.",
     relatedStepId: "bm25",
   },
+  {
+    id: "dense-paraphrase",
+    prompt: "Which question is dense retrieval most likely to get right where BM25 fails?",
+    options: ["One that repeats a rare name from the paragraph", "One that says the same thing as the paragraph in different words", "One that contains a year", "One that misspells a name"],
+    correctIndex: 1,
+    hint: "What does a vector capture that a term match doesn't?",
+    explanation: "On questions sharing under a third of their words with the gold paragraph, dense MRR is 0.564 against BM25's 0.238. Names, numbers and even a misspelt name (Bismark) went the other way here.",
+    relatedStepId: "dense",
+  },
+  {
+    id: "dense-threshold",
+    prompt: "You plan to say \"no answer found\" whenever dense search's top cosine is below 0.5. What will happen on SQuAD 2.0?",
+    options: ["It catches every unanswerable question", "It refuses many answerable questions too: the top cosine barely separates the two groups", "Nothing: cosine is always above 0.5", "It only fails on long paragraphs"],
+    correctIndex: 1,
+    hint: "Compare the top-score distributions of answerable and unanswerable questions.",
+    explanation: "The AUC of the top cosine is 0.665. Refusing half the unanswerable questions also refuses 135 of 500 answerable ones. Similarity measures topic, not whether the text answers.",
+    relatedStepId: "dense",
+  },
 ];

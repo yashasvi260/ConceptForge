@@ -5,6 +5,7 @@ import {
   averagePrecision, FEATURED, ndcgAt, overlap, precisionAt, QUERIES, randomExpected, recallAt, reciprocalRank, wilson, type TieMode,
 } from "../../data/lesson";
 import { AVGDL, BM25, bm25Scores, cell, INDEX, rankOf, rankOrder } from "../../data/bm25";
+import { BM25_RANKS, DENSE, DENSE_RANKS, denseScores, vectors } from "../../data/dense";
 import { content } from "../../deep";
 import { steps } from "../../steps";
 
@@ -119,5 +120,57 @@ describe("Module 09 BM25 labs", () => {
   it("grid lab: tuned on A, reported on B", () => {
     open("bm25-grid");
     expect(status()).toHaveTextContent("Chosen on half A, k1 = 1.5, b = 0.75 scores 0.865 on half B; the defaults score 0.864 there.");
+  });
+});
+
+describe("dense search in the browser matches the Python recording", () => {
+  it("every question's gold rank and top 10 from the stored vectors", () => {
+    QUERIES.forEach((q, i) => {
+      const s = denseScores(i);
+      const row = DENSE.rows[i]!;
+      expect(rankOf(s, q.gold), q.q).toBe(row.goldRank);
+      expect(rankOrder(s).slice(0, 10), q.q).toEqual(row.top);
+      expect(Math.round(s[row.top[0]!]! * 1e4) / 1e4, q.q).toBe(row.topScores[0]);
+    });
+  });
+  it("decodes unit vectors for 343 paragraphs, 500 questions and 100 unanswerable ones", () => {
+    const v = vectors();
+    expect([v.docs.length, v.queries.length, v.noAnswer.length]).toEqual([343, 500, 100]);
+    for (const r of v.docs) expect(Math.hypot(...r)).toBeCloseTo(1, 9);
+  });
+  it("reproduces the worked comparison table", () => {
+    const dense = content.lessons.dense!;
+    const t = dense.worked.find((w) => w.kind === "table" && w.caption === "Dense against BM25 on 500 questions");
+    if (!t || t.kind !== "table") throw new Error("no table");
+    const row = (ranks: number[]) => [r3(ranks.filter((r) => r === 1).length / 500), r3(ranks.filter((r) => r <= 10).length / 500), r3(ranks.reduce((s, r) => s + 1 / r, 0) / 500)];
+    expect(t.rows[1]!.slice(1)).toEqual(row(BM25_RANKS));
+    expect(t.rows[2]!.slice(1)).toEqual(row(DENSE_RANKS));
+    expect(t.rows[3]!.slice(1)).toEqual(row(DENSE_RANKS.map((d, i) => Math.min(d, BM25_RANKS[i]!))));
+  });
+});
+
+describe("Module 09 dense labs", () => {
+  it("search lab: Norman is 1st with dense and 305th with BM25; the model loads only when asked", () => {
+    open("dense-search");
+    expect(status()).toHaveTextContent("Gold paragraph (Normans ¶3): rank 1 with dense, rank 305 with BM25.");
+    expect(screen.getByRole("button", { name: /Try your own query/ })).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Your own query" })).toBeNull();
+  });
+  it("compare lab: who is ahead, by word overlap", () => {
+    open("dense-compare");
+    expect(screen.getByText("62")).toBeInTheDocument();
+    expect(screen.getByText("107")).toBeInTheDocument();
+    expect(screen.getByText("496/500")).toBeInTheDocument();
+    const mrr = screen.getByRole("table", { name: "MRR by word overlap" });
+    expect(mrr).toHaveTextContent("under 1/3 of its words310.2380.564");
+    fireEvent.click(screen.getByRole("radio", { name: "both miss the top 10" }));
+    expect(status()).toHaveTextContent("4 questions defeat both rankers.");
+  });
+  it("unanswerable lab: refusing below the median unanswerable top score", () => {
+    open("dense-unanswerable");
+    const cut = [...DENSE.noAnswer.map((r) => r.topScores[0]!)].sort((a, b) => a - b)[50]!;
+    expect(cut).toBeCloseTo(0.515, 3);
+    fireEvent.change(screen.getByRole("slider", { name: "Refuse below this top cosine" }), { target: { value: "0.52" } });
+    expect(status()).toHaveTextContent(/Refusing below 0\.52 turns away \d+ of 100 unanswerable questions and \d+ of 500 answerable ones/);
   });
 });

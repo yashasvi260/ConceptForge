@@ -142,6 +142,22 @@ const WRONG: [step: string, part: string, code: string][] = [
   ["bm25", "p3", edited("bm25", "p3", "return (k1, b), mrr(A, k1, b), mrr(B, k1, b)", "return (k1, b), mrr(A, k1, b), mrr(A, k1, b)")],
   // Lowest score first.
   ["search-task", "p3", edited("search-task", "p3", "(-scores[i], POS[i])", "(scores[i], POS[i])")],
+  // Vectors left at their int8 scale: dot products are no longer cosines.
+  ["dense", "p1", edited("dense", "p1", "    return codes / np.linalg.norm(codes, axis=1, keepdims=True)", "    return codes / 127")],
+  // Lowest cosine first.
+  ["dense", "p1", edited("dense", "p1", "np.argsort(-cos, kind=\"stable\")", "np.argsort(cos, kind=\"stable\")")],
+  // The k best, but in ascending order (best last).
+  ["dense", "p1", edited("dense", "p1", "np.argsort(-cos, kind=\"stable\")[:k]", "np.argsort(cos, kind=\"stable\")[-k:]")],
+  // The gold paragraph counted as scoring above itself: every rank one too high.
+  ["dense", "p2", edited("dense", "p2", "return [1 + int((S[i] > S[i, g]).sum())", "return [1 + int((S[i] >= S[i, g]).sum())")],
+  // "Right at rank 1" counted even when the other ranker is also right.
+  ["dense", "p2", edited("dense", "p2", "a_alone = sum(x == 1 and y != 1 for x, y in zip(a, b))", "a_alone = sum(x == 1 for x, y in zip(a, b))")],
+  // Mean cosine instead of the best one.
+  ["dense", "p3", edited("dense", "p3", "(Q @ DOCS.T).max(axis=1)", "(Q @ DOCS.T).mean(axis=1)")],
+  // Ties counted as wins.
+  ["dense", "p3", edited("dense", "p3", "(a > u) + 0.5 * (a == u)", "(a >= u)")],
+  // Refuses at or below the cut instead of below it.
+  ["dense", "p3", edited("dense", "p3", "sum(s < cut for s in scores)", "sum(s <= cut for s in scores)")],
 ];
 
 describe("wrong answers fail", () => {

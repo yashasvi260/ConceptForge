@@ -17,5 +17,17 @@
       "ranx": "0.3.21",
       "bm25s": "0.2.14"
     }
+  },
+  "dense-squad": {
+    "code": "# Dense retrieval on ALL of SQuAD 2.0 dev with sentence-transformers: the lesson's model (all-MiniLM-L6-v2, which\n# reads at most 256 word pieces) and bge-small-en-v1.5 (512), a small model trained for retrieval, with and without\n# the query instruction its model card recommends. Each answerable question searches every paragraph by cosine.\nimport json, urllib.request\nimport numpy as np\nfrom sentence_transformers import SentenceTransformer\n\nURL = \"https://rajpurkar.github.io/SQuAD-explorer/dataset/dev-v2.0.json\"\ndata = json.load(urllib.request.urlopen(URL))[\"data\"]\ndocs, questions, gold = [], [], []\nfor a in data:\n    for p in a[\"paragraphs\"]:\n        docs.append(p[\"context\"])\n        for q in p[\"qas\"]:\n            if not q[\"is_impossible\"]:\n                questions.append(q[\"question\"])\n                gold.append(len(docs) - 1)\ngold = np.array(gold)\nprint(len(docs), \"paragraphs,\", len(questions), \"answerable questions\")\n\nBGE_QUERY = \"Represent this sentence for searching relevant passages: \"\nfor label, name, prompt in [(\"all-MiniLM-L6-v2            \", \"sentence-transformers/all-MiniLM-L6-v2\", None),\n                            (\"bge-small-en-v1.5           \", \"BAAI/bge-small-en-v1.5\", None),\n                            (\"bge-small-en-v1.5 + instruct\", \"BAAI/bge-small-en-v1.5\", BGE_QUERY)]:\n    model = SentenceTransformer(name, device=\"cpu\")\n    D = model.encode(docs, batch_size=64, normalize_embeddings=True)\n    Q = model.encode(questions, batch_size=64, normalize_embeddings=True, prompt=prompt)\n    S = Q @ D.T\n    g = S[np.arange(len(gold)), gold]\n    ranks = 1 + (S > g[:, None]).sum(1)  # ties counted in the gold's favour\n    print(f\"{label}  max {model.max_seq_length}  hit@1 {np.mean(ranks == 1):.3f}  recall@10 {np.mean(ranks <= 10):.3f}  MRR {np.mean(1 / ranks):.3f}\")\n",
+    "output": "1204 paragraphs, 5928 answerable questions\nall-MiniLM-L6-v2              max 256  hit@1 0.659  recall@10 0.937  MRR 0.762\nbge-small-en-v1.5             max 512  hit@1 0.710  recall@10 0.952  MRR 0.799\nbge-small-en-v1.5 + instruct  max 512  hit@1 0.714  recall@10 0.951  MRR 0.800",
+    "ranAt": "2026-12-18",
+    "image": "python:3.12-slim",
+    "packages": {
+      "ranx": "0.3.21",
+      "bm25s": "0.2.14",
+      "torch": "2.15.0",
+      "sentence-transformers": "6.2.0"
+    }
   }
 }

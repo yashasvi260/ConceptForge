@@ -112,3 +112,23 @@ licence that allows it. Candidates:
   Our scores equal bm25s 0.2.14 (method lucene) × (k1 + 1) on all 500 top scores; "Run it locally" runs bm25s on all
   of SQuAD dev (MRR 0.863 Lucene idf, 0.864 Robertson idf, 0.856 with b = 0). Sources: Robertson & Zaragoza 2009,
   Manning et al. IR book §11.4.3. The labs compute BM25 live in JS, pinned to the Python ranks for all 500 questions.
+- **Lesson 3 `dense` built (2026-12-18).** Vectors: `scripts/make-m09-embeddings.mjs` embeds all 343 paragraphs, 500
+  questions and 100 unanswerable questions with the site's own all-MiniLM-L6-v2 (q8, transformers.js), one text at a
+  time with the model card's 256-word-piece limit, exactly as the page embeds a typed query (a node test checks live
+  embeddings against the stored ones, cosine > 0.995, same gold rank). Stored as int8 codes with one scale per vector:
+  that moves the gold rank of 3 of 500 questions against unrounded vectors (one global scale moved 8). Batching
+  embeddings pads shorter texts and shifts the q8 output, so everything embeds one text at a time. Measured on the 500
+  questions: dense MRR 0.804, hit@1 0.716, recall@10 0.962 against BM25's 0.874 / 0.822 / 0.968; paired, dense ahead
+  on 62 and BM25 on 107; hit@1 38 vs 91, exact McNemar p = 3.5e-06. The better of the two per question reaches
+  recall@10 0.992 (sets up lesson 6). By word overlap with the gold paragraph: under 1/3 of the question's words
+  (31 questions) dense 0.564 vs BM25 0.238; 2/3 or more (281) 0.832 vs 0.958; questions with a number (57) 0.851 vs
+  0.953. Unanswerable: median top cosine 0.515 vs 0.603 answerable, AUC 0.665, source paragraph ranked 1st for 60 of
+  100; refusing half of them also refuses 135 of 500 answerable. Truncation: 23 paragraphs over 256 word pieces (max
+  735), 35 questions with a cut gold paragraph, 2 answers past the cut. A misspelt *Bismark* (bis ##mark) puts the gold
+  paragraph 38th; *Bismarck* 3rd (pinned by the live-model test). "Run it locally": sentence-transformers 6.2.0 on all
+  of SQuAD 2.0 dev: MiniLM MRR 0.762, bge-small-en-v1.5 0.799 (0.800 with its query instruction), all below bm25s'
+  0.863 from lesson 2. Sources, checked against the PDFs' text: Reimers & Gurevych 2019 (65 hours with BERT vs ~5
+  seconds with SBERT for 10,000 sentences), Karpukhin et al. 2020 (Table 2: SQuAD top-20 BM25 68.8 vs DPR 63.2; "high
+  lexical overlap ... gives BM25 a clear advantage"), Thakur et al. 2021 ("BM25 is a robust baseline"). The labs rank
+  with the stored vectors in JS, pinned to the Python ranks for all 500 questions; a typed query loads MiniLM only
+  when asked.

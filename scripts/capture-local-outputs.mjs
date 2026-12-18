@@ -34,9 +34,9 @@ const MODULES = {
   },
   "09": {
     dir: "src/subjects/09-semantic-search-rag/deep",
-    // pure-Python ranking scored by ranx (numba); bm25s (numpy, scipy); no torch
-    packages: { ranx: "0.3.21", bm25s: "0.2.14" },
-    ids: ["overlap-ranx", "bm25s-squad"],
+    // pure-Python ranking scored by ranx (numba); bm25s (numpy, scipy); sentence-transformers (torch) for dense-squad
+    packages: { ranx: "0.3.21", bm25s: "0.2.14", torch: BASE.torch, "sentence-transformers": BASE["sentence-transformers"] },
+    ids: ["overlap-ranx", "bm25s-squad", "dense-squad"],
   },
   "02": {
     dir: "src/subjects/02-tokens-embeddings/deep",

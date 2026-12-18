@@ -116,10 +116,43 @@ for q in queries:
     s_ranks.append(1 + sum(1 for i, x in enumerate(sc) if x > sc[g] or (x == sc[g] and POS[i] < POS[g])))
 
 grid_ranks = {(g["k1"], g["b"]): g.pop("ranks") for g in grid}
+
+# ---- Lesson 3: dense retrieval with all-MiniLM-L6-v2 (vectors from scripts/make-m09-embeddings.mjs). ----
+# int8 codes, one scale per vector; cosine on re-normalised vectors needs no scale. Ties are practically absent, but
+# the same shuffle breaks any, as for the other rankers.
+import array, base64
+emb = json.loads((DIR / "embeddings.json").read_text())
+def decode(b64):
+    codes = array.array("b", base64.b64decode(b64))
+    dim = emb["dim"]
+    rows = [codes[i:i + dim] for i in range(0, len(codes), dim)]
+    return [[x / n for x in r] for r in rows for n in [math.sqrt(sum(x * x for x in r))]]
+D_VEC, Q_VEC, N_VEC = decode(emb["docs"]), decode(emb["queries"]), decode(emb["noAnswer"])
+def cosines(qv):
+    return [sum(map(float.__mul__, qv, d)) for d in D_VEC]
+dense_rows = []
+for q, qv in zip(queries, Q_VEC):
+    sc = cosines(qv)
+    order = ranking(sc)
+    g = int(q["doc"])
+    ans = min(a["start"] for a in q["answers"])
+    dense_rows.append({"goldRank": order.index(g) + 1, "top": order[:10], "topScores": [round(sc[i], 4) for i in order[:10]],
+                       "goldScore": round(sc[g], 4),
+                       # the gold paragraph is longer than the model reads and the answer starts past the cut
+                       "unseen": ans >= emb["readChars"][g]})
+no_answer = []
+for q, qv in zip(squad["noAnswer"], N_VEC):
+    sc = cosines(qv)
+    order = ranking(sc)
+    src = int(q["doc"])
+    no_answer.append({"q": q["question"], "doc": src, "top": order[:3], "topScores": [round(sc[i], 4) for i in order[:3]],
+                      "srcRank": order.index(src) + 1})
 out = {
     "bm25": {"k1": 1.2, "b": 0.75, "avgdl": avgdl, "nTerms": len(index), "K1S": K1S, "BS": BS,
              "grid": grid, "rows": bm25_rows,
              "stripS": {"hit1": sum(r == 1 for r in s_ranks), "hit10": sum(r <= 10 for r in s_ranks), "rr": round(sum(1 / r for r in s_ranks), 6)}},
+    "dense": {"model": emb["model"], "maxWordPieces": emb["maxWordPieces"], "docPieces": emb["docPieces"],
+              "readChars": emb["readChars"], "rows": dense_rows, "noAnswer": no_answer},
     "source": squad["source"],
     "licence": squad["licence"],
     "stop": sorted(STOP),
@@ -154,3 +187,10 @@ print("hit1 discordant: bm25 only", sum(x == 1 and y != 1 for x, y in zip(b, ov)
 bestA = max(grid, key=lambda g: g["A"]["rr"])
 print("best on A", bestA["k1"], bestA["b"], "A MRR", round(bestA["A"]["rr"] / 250, 3), "B MRR", round(bestA["B"]["rr"] / 250, 3),
       "| default B MRR", round(next(g for g in grid if g["k1"] == 1.2 and g["b"] == 0.75)["B"]["rr"] / 250, 3))
+
+d = [r["goldRank"] for r in out["dense"]["rows"]]
+print("dense", {k: round(v, 3) for k, v in summary(d).items()})
+print("dense better rank", sum(x < y for x, y in zip(d, b)), "worse", sum(x > y for x, y in zip(d, b)),
+      "| hit1 dense only", sum(x == 1 and y != 1 for x, y in zip(d, b)), "bm25 only", sum(y == 1 and x != 1 for x, y in zip(d, b)))
+print("either in top 10", sum(x <= 10 or y <= 10 for x, y in zip(d, b)), "truncated docs", sum(p > 256 for p in emb["docPieces"]),
+      "answers past the cut", sum(r["unseen"] for r in out["dense"]["rows"]))

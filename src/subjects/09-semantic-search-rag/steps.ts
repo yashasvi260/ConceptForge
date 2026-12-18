@@ -31,4 +31,18 @@ export const steps: LessonStep[] = [
     callout: "Σ idf(t) · tf·(k1+1) / (tf + k1·(1 − b + b·|d|/avgdl))",
     view: "bm25-terms",
   },
+  {
+    id: "dense",
+    deep: true,
+    title: "Dense retrieval: search by meaning",
+    summary: "Embed every paragraph once, embed the question, rank by cosine. Measure it against BM25 question by question: where meaning wins, where exact words win, and what dense search gets wrong.",
+    body: [
+      "A **bi-encoder** (MiniLM) turns each paragraph into a vector ahead of time; a search embeds the question and takes 343 dot products. It finds *Norman* in a paragraph that only says *Northman*: rank 1, where BM25 had 305.",
+      "On SQuAD BM25 still wins (MRR 0.874 vs 0.804; McNemar p = 3.5e-06), because the questions were written while reading the paragraph. On questions sharing under a third of their words dense search scores 0.564 against 0.238. It always returns something, even for unanswerable questions, and reads only 256 word pieces.",
+    ],
+    tryIt: "Pick a question, compare the two top-5 lists, then type a query of your own that shares no word with the paragraph you want.",
+    keyTakeaway: "Dense retrieval matches meaning and BM25 matches words; they fail on different questions, so measure both on your own queries, question by question.",
+    callout: "score(q, d) = cos(q, d) = q · d  (unit vectors)",
+    view: "dense-search",
+  },
 ];

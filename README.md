@@ -107,7 +107,7 @@ src/
     06-text-classification/    deep lessons (deep/), labs (views/labs/), recorded BANKING77 results (data/m06.json), live ticket views
     07-clustering-topics/      UMAP wrapper, HDBSCAN, c-TF-IDF, precomputed default layout
     08-prompt-engineering/     prompt builder (buildPrompt.mjs shared with the recording job), scoring, 2 recorded experiments
-    09-semantic-search-rag/    deep lessons (deep/), labs (views/labs/), SQuAD 2.0 subset (data/squad.json, CC BY-SA) and computed rankings (data/lesson.json)
+    09-semantic-search-rag/    deep lessons (deep/), labs (views/labs/), SQuAD 2.0 subset (data/squad.json, CC BY-SA), computed rankings (data/lesson.json) and MiniLM vectors (data/embeddings.json)
   llm/                recording format, Ollama client, "Connect my Ollama" live mode, GenerationPanel
   ml/                 MiniLM embedding engine (transformers.js), useEmbeddings, vector maths
   core/track.ts       the 18-module curriculum (v2), parts, legacy-id redirects
