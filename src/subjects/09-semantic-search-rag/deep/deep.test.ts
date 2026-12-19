@@ -170,6 +170,20 @@ const WRONG: [step: string, part: string, code: string][] = [
   ["chunking", "p3", edited("chunking", "p3", "        if used + lengths[c] > budget:", "        if out and used + lengths[c] > budget:")],
   // hit@k counting "no hit in the top 50" (rank 0) as a hit.
   ["chunking", "p3", edited("chunking", "p3", "sum(0 < r[0] <= k for r in rows)", "sum(r[0] <= k for r in rows)")],
+  // Storage priced as float64.
+  ["vector-index", "p1", edited("vector-index", "p1", "return n * dim * 4, n * dim", "return n * dim * 8, n * dim")],
+  // Worst first instead of best first.
+  ["vector-index", "p1", edited("vector-index", "p1", "key=lambda j: (-s[j], j)", "key=lambda j: (s[j], j)")],
+  // Comparisons counted as the results returned, not the paragraphs scored.
+  ["vector-index", "p1", edited("vector-index", "p1", "[:k], len(ids)", "[:k], k")],
+  // Paragraphs scored without being counted.
+  ["vector-index", "p2", edited("vector-index", "p2", "            n += 1\n", "")],
+  // Stops as soon as W is full, without checking whether the candidate could still improve it.
+  ["vector-index", "p2", edited("vector-index", "p2", "if len(W) >= ef and s < W[0][0]:", "if len(W) >= ef:")],
+  // Post-filtering that forgets to drop what isn't allowed.
+  ["vector-index", "p3", edited("vector-index", "p3", "[i for i in ids if i in allowed][:10]", "ids[:10]")],
+  // A "filtered" walk with no filter.
+  ["vector-index", "p3", edited("vector-index", "p3", "keep=lambda i: i in allowed", "keep=None")],
   // Refuses at or below the cut instead of below it.
   ["dense", "p3", edited("dense", "p3", "sum(s < cut for s in scores)", "sum(s <= cut for s in scores)")],
 ];

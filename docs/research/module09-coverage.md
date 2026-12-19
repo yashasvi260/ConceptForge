@@ -151,3 +151,20 @@ licence that allows it. Candidates:
   questions): within 512 words 64/25 0.883, 64/0 0.840, 128/0 0.795, 256/0 0.632, paragraphs 0.854. Sources checked
   against the PDFs: Karpukhin et al. 2020 (disjoint 100-word passages, title prepended), Lewis et al. 2020 (disjoint
   100-word chunks).
+- **Lesson 5 `vector-index` built (2026-12-18).** The data script builds HNSW graphs over the 343 paragraph vectors
+  (Malkov & Yashunin, Algorithms 1, 2 and 4: mL = 1/ln(M), 2M links on layer 0, the neighbour heuristic,
+  efConstruction 40, levels from a seeded RNG) for M = 2, 4, 8, 16, searches them with ef 10–128, and ships levels,
+  links and a PCA map (68 KB). Cosines are summed in a plain loop in the same order as `data/vectorIndex.ts`, so the
+  browser walks the same graph to the same totals (pinned in labs.test.tsx). Cost is counted in comparisons
+  (similarities computed). Findings: M = 8, ef = 10: 94.4% of the exact top 10 in 83 comparisons (exact 343); ef = 32
+  99.4% in 150. Gold in the top 10: 92.6% at ef = 10, 95.8% at 32, 96.2% (= exact) from 64. M = 16 behaves like M = 8:
+  the heuristic keeps about 8 links on layer 0 either way. Greedy (ef = 1) finds the nearest for 304 of 500 (M = 8).
+  Filters (M = 8, k = 10): own article (about 10%, correlated with the question) post-filter returns 8.3/10 at ef = 10;
+  a random 10% 0.86 (8.58 at ef = 100, 279 comparisons); a random 3% 0.28. Walking through all and keeping the
+  allowed fills the top 10 but scores 360 per question at 3%; walking only the allowed gets stranded (0.37). Exact
+  pre-filtering: always 10, one comparison per allowed paragraph. "Run it locally" (faiss-cpu 1.16.1, MiniLM, all
+  20,239 SQuAD 2.0 train + dev paragraphs, 5,928 dev questions): HNSW M = 16 ef 64 recall@10 0.974 in 701
+  comparisons (exact 20,239); IVF 128 lists nprobe 16 0.948 in 2,755. Sources checked against the PDFs: Malkov &
+  Yashunin (mL, Mmax0 = 2M, M 5–48, heuristic), Douze et al. 2024 (IVF cost K + P·N/K, minimum at √(P·N)), Patel et
+  al. 2024 ACORN (pre-filtering exact and linear in the allowed set; post-filtering must widen its search and suffers
+  at low correlation; ACORN falls back to pre-filtering for selective predicates).

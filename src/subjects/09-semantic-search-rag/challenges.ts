@@ -82,4 +82,22 @@ export const challenges: ChallengeItem[] = [
     explanation: "String matching would credit chunks that merely mention the same words; the right article alone is too coarse. Judging by position works for any chunker without new relevance judgments.",
     relatedStepId: "chunking",
   },
+  {
+    id: "index-recall",
+    prompt: "Your HNSW index reports recall@10 of 0.94. What was it measured against?",
+    options: ["SQuAD's gold paragraphs", "Exact search's top 10 for the same questions: it says what the index loses, not whether the answers are right", "A random ranking", "The index's own top 10 at a larger ef"],
+    correctIndex: 1,
+    hint: "An index can only approximate the ranking that exact search gives.",
+    explanation: "Recall of an index is against exact search. What its misses cost is a separate number: here the gold paragraph is in the top 10 for 92.6% at M = 8, ef = 10, against 96.2% for exact search.",
+    relatedStepId: "vector-index",
+  },
+  {
+    id: "index-filter",
+    prompt: "Only 3% of your vectors are visible to a user. You search the index for the top 10 and then drop the ones they can't see. What happens?",
+    options: ["They get 10 results, just slower", "Most searches return nothing: the 10 nearest are almost never in the 3%", "The index raises an error", "Recall goes up"],
+    correctIndex: 1,
+    hint: "How many of the 10 nearest vectors fall in a random 3%?",
+    explanation: "Post-filtering returned 0.28 results on average here. With a filter that selective, exact search of the allowed vectors is both correct and cheaper: 10 comparisons for our 343 paragraphs.",
+    relatedStepId: "vector-index",
+  },
 ];

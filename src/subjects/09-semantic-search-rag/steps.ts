@@ -59,4 +59,18 @@ export const steps: LessonStep[] = [
     callout: "step = round(size · (1 − overlap)); compare within B words, not top k chunks",
     view: "chunk-view",
   },
+  {
+    id: "vector-index",
+    deep: true,
+    title: "Vector indexes: exact and approximate search",
+    summary: "Exact search scores every vector, which stops scaling at millions. Walk an HNSW graph instead, measure what it misses against exact search, and see why filters break naive indexes.",
+    body: [
+      "**HNSW** links each vector to a few neighbours and searches by walking towards the question, keeping the **ef** best found so far. On our 343 paragraphs, M = 8 and ef = 10 find 94.4% of the exact top 10 in 83 comparisons; ef = 32 finds 99.4% in 150.",
+      "Measure an index against exact search, then ask what its misses cost: the gold paragraph reaches the top 10 for 92.6% at ef = 10 against 96.2% for exact search. Filters are the trap: with a random 10% allowed, searching and then filtering returns 0.86 results out of 10.",
+    ],
+    tryIt: "Walk the norm question with ef = 1 and watch greedy search stop at a local best; raise ef until it finds the nearest paragraph.",
+    keyTakeaway: "Tune an approximate index by recall against exact search at the cost you can afford, check what its misses cost your answers, and handle selective filters with exact search of the allowed vectors.",
+    callout: "recall@10 = |HNSW top 10 ∩ exact top 10| / 10",
+    view: "index-walk",
+  },
 ];

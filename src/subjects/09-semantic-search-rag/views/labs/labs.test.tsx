@@ -7,6 +7,7 @@ import {
 import { AVGDL, BM25, bm25Scores, cell, INDEX, rankOf, rankOrder } from "../../data/bm25";
 import { BM25_RANKS, DENSE, DENSE_RANKS, denseScores, vectors } from "../../data/dense";
 import { ARTICLES, CHUNKING, cutCount, hitAt, SETTING, settingLabel, within } from "../../data/chunking";
+import { allowedFor, exactTop, filterAgg, GOLD, graph, hnswSearch, INDEX as VINDEX, sweepRow } from "../../data/vectorIndex";
 import { content } from "../../deep";
 import { steps } from "../../steps";
 
@@ -211,5 +212,44 @@ describe("Module 09 chunking labs", () => {
   it("shape lab lists every untitled setting", () => {
     open("chunk-shape");
     expect(screen.getByRole("table", { name: "Settings" }).querySelectorAll("tbody tr")).toHaveLength(17);
+  });
+});
+
+describe("vector index search in the browser matches the Python recording", () => {
+  it.each(VINDEX.Ms.map((M) => [M] as const))("M = %i: every ef of the sweep, and greedy search alone", (M) => {
+    for (const [ef, hits, comps, gold] of VINDEX.sweep[String(M)]!) expect([ef, ...sweepRow(M, ef)]).toEqual([ef, hits, comps, gold]);
+    let top1 = 0;
+    for (let qi = 0; qi < GOLD.length; qi++) top1 += hnswSearch(graph(M), qi, 1, { k: 1 }).ids[0] === exactTop(qi)[0] ? 1 : 0;
+    expect(top1).toBe(VINDEX.greedyTop1[String(M)]);
+  });
+  it("every filter, method and ef", () => {
+    for (const f of ["article", "random10", "random3"] as const)
+      for (const ef of VINDEX.filterEfs)
+        for (const m of ["pre", "post", "keep", "drop"] as const) expect([f, ef, m, ...filterAgg(f, ef, m)]).toEqual([f, ef, m, ...VINDEX.filters[f][String(ef)]![m]]);
+  });
+  it("the article filter is about 10% of the paragraphs", () => {
+    const mean = GOLD.reduce((n, _g, qi) => n + allowedFor("article", qi).size, 0) / GOLD.length;
+    expect(mean).toBeCloseTo(36, 0);
+  });
+});
+
+describe("Module 09 vector index labs", () => {
+  it("walk lab: ef = 10 finds the norm question's nearest paragraph, greedy search doesn't", () => {
+    open("index-walk");
+    expect(status()).toHaveTextContent("70 comparisons out of 343 paragraphs; found 8 of the exact top 10. The nearest paragraph was found.");
+    fireEvent.change(screen.getByRole("slider", { name: "ef (results kept while searching)" }), { target: { value: "1" } });
+    expect(status()).toHaveTextContent(/found 0 of the exact top 1\. The nearest paragraph was missed: the walk stopped at a local best\./);
+  });
+  it("trade-off lab: recall and cost per setting", () => {
+    open("index-tradeoff");
+    expect(status()).toHaveTextContent(/M = 8, ef = 10: 94\.4% of the exact top 10 in 83 comparisons per question, 4\.\d× fewer than exact search\./);
+    fireEvent.click(screen.getByRole("radio", { name: "32" }));
+    expect(status()).toHaveTextContent("M = 8, ef = 32: 99.4% of the exact top 10 in 150 comparisons per question");
+  });
+  it("filter lab: post-filtering starves under a random filter", () => {
+    open("index-filter");
+    expect(status()).toHaveTextContent("Post-filtering returns 0.86 of 10 results on average with this filter; exact search of the allowed paragraphs returns all 10 in 34 comparisons.");
+    fireEvent.click(screen.getByRole("radio", { name: "the question's own article" }));
+    expect(status()).toHaveTextContent("Post-filtering returns 8.30 of 10 results");
   });
 });

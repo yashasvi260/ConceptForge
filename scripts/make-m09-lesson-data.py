@@ -290,7 +290,179 @@ for c in CHUNKINGS:
                          "dense": [[r["first"], *map(int, r["budget"])] for r in dn] if dn else None})
     print("chunking", c["id"], len(ch), "chunks", "cut", chunking[-1]["cut"])
 
+# ---- Lesson 5: vector indexes. Exact search against an HNSW graph (Malkov & Yashunin 2018, Algorithms 1, 2 and 4)
+# built over the 343 paragraph vectors. Cosines are summed in a plain loop, in the same order as the browser's
+# (data/vectorIndex.ts), so both compute the same doubles and walk the same graph. Levels come from a seeded RNG and
+# are shipped, with the links, so the browser only searches. Cost is counted in comparisons (similarities computed),
+# which doesn't depend on the machine.
+def dot_loop(a, b):
+    s = 0.0
+    for x, y in zip(a, b):
+        s += x * y
+    return s
+IX_N = len(D_VEC)
+IX_DD = [[dot_loop(a, b) for b in D_VEC] for a in D_VEC]
+IX_QD = [[dot_loop(q, d) for d in D_VEC] for q in Q_VEC]
+IX_K, IX_EFC, IX_SEED = 10, 40, 5
+IX_MS, IX_EFS = [2, 4, 8, 16], [10, 16, 32, 64, 128]
+
+def search_layer(sim, eps, ef, links, keep=None, walk=None):
+    """Best-first search of one layer (Algorithm 2): expand the best unexpanded candidate until it is worse than the
+    worst of the ef results kept. Returns (results best first as (sim, id), comparisons). keep: only these may be
+    results, but the walk goes through the rest; walk: only these may be visited at all."""
+    visited, n = set(eps), len(eps)
+    C = sorted(((sim(e), e) for e in eps), reverse=True)
+    W = [c for c in C if keep is None or keep(c[1])]
+    while C:
+        sc, c = C.pop(0)
+        if len(W) >= ef and sc < W[-1][0]:
+            break
+        for e in links[c]:
+            if e in visited or (walk is not None and not walk(e)):
+                continue
+            visited.add(e)
+            n += 1
+            se = sim(e)
+            if len(W) < ef or se > W[-1][0]:
+                C.append((se, e))
+                C.sort(reverse=True)
+                if keep is None or keep(e):
+                    W.append((se, e))
+                    W.sort(reverse=True)
+                    if len(W) > ef:
+                        W.pop()
+    return W, n
+
+def select_neighbours(cands, m, pair):
+    """Algorithm 4's heuristic: take candidates best first, keeping one only if it is more similar to the new
+    element than to every neighbour already kept (so links point in different directions)."""
+    out = []
+    for s, e in sorted(cands, reverse=True):
+        if all(s > pair(e, r) for r in out):
+            out.append(e)
+            if len(out) == m:
+                break
+    return out
+
+def build_hnsw(M):
+    rng = random.Random(IX_SEED)
+    mL = 1 / math.log(M)
+    levels = [int(-math.log(1 - rng.random()) * mL) for _ in range(IX_N)]
+    links = [[[] for _ in range(IX_N)] for _ in range(max(levels) + 1)]
+    entry, top = 0, levels[0]
+    pair = lambda a, b: IX_DD[a][b]
+    for i in range(1, IX_N):
+        sim = lambda j: IX_DD[i][j]
+        ep = [entry]
+        for lc in range(top, levels[i], -1):          # above the new element's level: greedy, one result
+            ep = [search_layer(sim, ep, 1, links[lc])[0][0][1]]
+        for lc in range(min(top, levels[i]), -1, -1):  # its own layers: efConstruction results, M links
+            W, _ = search_layer(sim, ep, IX_EFC, links[lc])
+            links[lc][i] = select_neighbours(W, M, pair)
+            cap = 2 * M if lc == 0 else M
+            for e in links[lc][i]:
+                links[lc][e].append(i)
+                if len(links[lc][e]) > cap:         # too many links now: reselect among them
+                    links[lc][e] = select_neighbours([(IX_DD[e][x], x) for x in links[lc][e]], cap, pair)
+            ep = [w[1] for w in W]
+        if levels[i] > top:
+            entry, top = i, levels[i]
+    return {"levels": levels, "entry": entry, "links": links}
+
+def hnsw_search(g, qi, ef, keep=None, walk=None, k=None):
+    """Greedy through the upper layers, then ef-wide search of layer 0. Returns (ids best first, comparisons)."""
+    sim = lambda j: IX_QD[qi][j]
+    ep, n = [g["entry"]], 0
+    for lc in range(len(g["links"]) - 1, 0, -1):
+        W, c = search_layer(sim, ep, 1, g["links"][lc])
+        n += c
+        ep = [W[0][1]]
+    W, c = search_layer(sim, ep, max(ef, IX_K if k is None else k), g["links"][0], keep, walk)
+    return [e for _, e in W], n + c
+
+def exact_top(qi, allowed=range(IX_N), k=IX_K):
+    return sorted(allowed, key=lambda j: (-IX_QD[qi][j], j))[:k]
+
+ix_gold = [int(q["doc"]) for q in queries]
+ix_exact = [exact_top(qi) for qi in range(len(Q_VEC))]
+graphs, sweep, greedy_top1 = {}, {}, {}
+for M in IX_MS:
+    g = graphs[M] = build_hnsw(M)
+    ix_rows = []
+    for ef in IX_EFS:
+        hits = comps = gold_hits = 0
+        for qi in range(len(Q_VEC)):
+            res, n = hnsw_search(g, qi, ef)
+            res = res[:IX_K]
+            hits += len(set(res) & set(ix_exact[qi]))
+            comps += n
+            gold_hits += ix_gold[qi] in res
+        ix_rows.append([ef, hits, comps, gold_hits])
+    sweep[M] = ix_rows
+    greedy_top1[M] = sum(hnsw_search(g, qi, 1, k=1)[0][0] == ix_exact[qi][0] for qi in range(len(Q_VEC)))
+
+# Filters: only some paragraphs may be returned. "article": the gold paragraph's own article (a search scoped to one
+# document); "random10" and "random3": a fixed random 10% and 3% (say, what one user may see), unrelated to topic.
+ix_titles = [d["title"] for d in docs]
+FILTER_SETS = {"random10": sorted(random.Random(11).sample(range(IX_N), 34)),
+               "random3": sorted(random.Random(12).sample(range(IX_N), 10))}
+def allowed_for(fname, qi):
+    if fname == "article":
+        return {j for j in range(IX_N) if ix_titles[j] == ix_titles[ix_gold[qi]]}
+    return set(FILTER_SETS[fname])
+FILTER_M, FILTER_EFS = 8, [10, 32, 100]
+filters = {}
+for fname in ["article", "random10", "random3"]:
+    filters[fname] = {}
+    for ef in FILTER_EFS:
+        agg = {v: [0, 0, 0] for v in ("pre", "post", "keep", "drop")}  # [results returned, of the exact top 10, comparisons]
+        for qi in range(len(Q_VEC)):
+            allowed = allowed_for(fname, qi)
+            truth = set(exact_top(qi, allowed))
+            inside = lambda e: e in allowed
+            res = {"pre": (exact_top(qi, allowed), len(allowed))}
+            full, n = hnsw_search(graphs[FILTER_M], qi, ef)
+            res["post"] = ([e for e in full if e in allowed][:IX_K], n)        # search, then drop what isn't allowed
+            r, n = hnsw_search(graphs[FILTER_M], qi, ef, keep=inside)          # walk everything, keep only allowed
+            res["keep"] = (r[:IX_K], n)
+            r, n = hnsw_search(graphs[FILTER_M], qi, ef, keep=inside, walk=inside)  # never step on a filtered node
+            res["drop"] = (r[:IX_K], n)
+            for v, (r, n) in res.items():
+                agg[v][0] += len(r)
+                agg[v][1] += len(set(r) & truth)
+                agg[v][2] += n
+        filters[fname][str(ef)] = agg
+
+# A 2-D map for drawing: the first two principal components of the paragraph vectors (power iteration, deflated).
+ix_mean = [sum(col) / IX_N for col in zip(*D_VEC)]
+ix_X = [[x - m for x, m in zip(r, ix_mean)] for r in D_VEC]
+def principal(X, prev):
+    v = [1.0 / math.sqrt(len(X[0]))] * len(X[0])
+    for _ in range(100):
+        s = [dot_loop(r, v) for r in X]
+        w = [sum(s[i] * X[i][j] for i in range(len(X))) for j in range(len(v))]
+        for p in prev:
+            pw = dot_loop(p, w)
+            w = [a - pw * b for a, b in zip(w, p)]
+        nrm = math.sqrt(dot_loop(w, w))
+        v = [a / nrm for a in w]
+    return v
+pc1 = principal(ix_X, [])
+pc2 = principal(ix_X, [pc1])
+ix_xy = [[round(dot_loop(r, pc1), 4), round(dot_loop(r, pc2), 4)] for r in ix_X]
+
+index_out = {
+    "k": IX_K, "efConstruction": IX_EFC, "seed": IX_SEED, "Ms": IX_MS, "efs": IX_EFS,
+    "graphs": {str(M): g for M, g in graphs.items()},
+    "sweep": {str(M): r for M, r in sweep.items()},
+    "exactGoldHits": sum(ix_gold[qi] in ix_exact[qi] for qi in range(len(Q_VEC))),
+    "greedyTop1": {str(M): v for M, v in greedy_top1.items()},
+    "filterM": FILTER_M, "filterEfs": FILTER_EFS, "filterSets": FILTER_SETS, "filters": filters,
+    "xy": ix_xy,
+}
+
 out = {
+    "index": index_out,
     "chunking": {"budgets": BUDGETS, "titled": TITLED, "denseModel": dense_rank["model"] if dense_rank else None,
                  "articles": [{"title": a["title"], "words": len(WORD.findall(a["text"]))} for a in articles],
                  "goldSpans": gold_spans, "settings": chunking},
@@ -340,3 +512,12 @@ print("dense better rank", sum(x < y for x, y in zip(d, b)), "worse", sum(x > y 
       "| hit1 dense only", sum(x == 1 and y != 1 for x, y in zip(d, b)), "bm25 only", sum(y == 1 and x != 1 for x, y in zip(d, b)))
 print("either in top 10", sum(x <= 10 or y <= 10 for x, y in zip(d, b)), "truncated docs", sum(p > 256 for p in emb["docPieces"]),
       "answers past the cut", sum(r["unseen"] for r in out["dense"]["rows"]))
+
+ix = out["index"]
+for M in ix["Ms"]:
+    print("hnsw M", M, "layers", len(ix["graphs"][str(M)]["links"]), "greedy top1", ix["greedyTop1"][str(M)],
+          [(ef, h / 5000, round(c / 500), g / 500) for ef, h, c, g in ix["sweep"][str(M)]])
+print("exact gold hit@10", ix["exactGoldHits"] / 500)
+for f, byef in ix["filters"].items():
+    for ef, agg in byef.items():
+        print("filter", f, "ef", ef, {v: (a[0] / 500, a[1] / 5000, round(a[2] / 500)) for v, a in agg.items()})
