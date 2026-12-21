@@ -8,6 +8,7 @@ import { AVGDL, BM25, bm25Scores, cell, INDEX, rankOf, rankOrder } from "../../d
 import { BM25_RANKS, DENSE, DENSE_RANKS, denseScores, vectors } from "../../data/dense";
 import { ARTICLES, CHUNKING, cutCount, hitAt, SETTING, settingLabel, within } from "../../data/chunking";
 import { allowedFor, exactTop, filterAgg, GOLD, graph, hnswSearch, INDEX as VINDEX, sweepRow } from "../../data/vectorIndex";
+import { goldRanks, HYBRID, mcnemarExact, summarise } from "../../data/hybrid";
 import { content } from "../../deep";
 import { steps } from "../../steps";
 
@@ -251,5 +252,52 @@ describe("Module 09 vector index labs", () => {
     expect(status()).toHaveTextContent("Post-filtering returns 0.86 of 10 results on average with this filter; exact search of the allowed paragraphs returns all 10 in 34 comparisons.");
     fireEvent.click(screen.getByRole("radio", { name: "the question's own article" }));
     expect(status()).toHaveTextContent("Post-filtering returns 8.30 of 10 results");
+  });
+});
+
+const r6 = (x: number) => Math.round(x * 1e6) / 1e6;
+describe("hybrid fusion in the browser matches the Python recording", () => {
+  it("every question's gold rank under each fusion at α = 0.5 and k = 60", () => {
+    for (const m of ["raw", "minmax", "z", "rrf"] as const) expect(goldRanks(m), m).toEqual(HYBRID.ranks[m]);
+  });
+  it("every weight of the sweep, all three rescalings", () => {
+    HYBRID.alphas.forEach((a, i) => {
+      for (const n of ["raw", "minmax", "z"] as const) {
+        const [h1, h10, rr] = summarise(goldRanks(n, a));
+        expect([h1, h10, r6(rr)], `${n} α = ${a}`).toEqual(HYBRID.sweep[n][i]!.all);
+      }
+    });
+  });
+  it("every k of RRF", () => {
+    HYBRID.ks.forEach((k, i) => {
+      const [h1, h10, rr] = summarise(goldRanks("rrf", 0.5, k));
+      expect([h1, h10, r6(rr)], `k = ${k}`).toEqual(HYBRID.rrfK[i]!.all);
+    });
+  });
+  it("exact McNemar p equals the worked table's", () => {
+    expect(mcnemarExact(21, 2)).toBeCloseTo(6.604194641113281e-5, 15);
+    expect(mcnemarExact(25, 40)).toBeCloseTo(0.08168153394154005, 12);
+    expect(mcnemarExact(0, 0)).toBe(1);
+  });
+});
+
+describe("Module 09 hybrid labs", () => {
+  it("scores lab: RRF moves the Acre gold paragraph to 2nd, z-score keeps it 1st", () => {
+    open("hybrid-scores");
+    expect(status()).toHaveTextContent("Gold paragraph (Normans ¶27): rank 2 fused; rank 1 with BM25 and 5 with dense search.");
+    fireEvent.click(screen.getByRole("radio", { name: "z-score" }));
+    expect(status()).toHaveTextContent("rank 1 fused");
+  });
+  it("sweep lab: z-score peaks near the middle; RRF below BM25 at hit@1", () => {
+    open("hybrid-sweep");
+    expect(status()).toHaveTextContent("all 500, MRR: BM25 alone 0.874, dense alone 0.804, RRF (k = 60) 0.870; z-score fusion peaks at α = 0.60 with 0.912.");
+    fireEvent.click(screen.getByRole("radio", { name: "hit@1" }));
+    expect(status()).toHaveTextContent("hit@1: BM25 alone 0.822, dense alone 0.716, RRF (k = 60) 0.792");
+  });
+  it("paired lab: z-score against BM25, then RRF", () => {
+    open("hybrid-paired");
+    expect(status()).toHaveTextContent("At hit@1, z-score, α = 0.5 alone is right on 21 questions and BM25 alone on 2: exact McNemar p = 0.000066.");
+    fireEvent.change(screen.getByRole("combobox", { name: "Ranking" }), { target: { value: "rrf" } });
+    expect(status()).toHaveTextContent("RRF, k = 60 alone is right on 25 questions and BM25 alone on 40: exact McNemar p = 0.082.");
   });
 });

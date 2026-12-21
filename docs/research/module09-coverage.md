@@ -168,3 +168,23 @@ licence that allows it. Candidates:
   Yashunin (mL, Mmax0 = 2M, M 5–48, heuristic), Douze et al. 2024 (IVF cost K + P·N/K, minimum at √(P·N)), Patel et
   al. 2024 ACORN (pre-filtering exact and linear in the allowed set; post-filtering must widen its search and suffers
   at low correlation; ACORN falls back to pre-filtering for selective predicates).
+- **Lesson 6 `hybrid` built (2026-12-20).** The data script fuses BM25 (lesson 2) and dense cosines (the plain-loop
+  `IX_QD` of lesson 5) per question: a weighted sum α · norm(dense) + (1 − α) · norm(BM25) with raw, min-max or
+  z-scored scores (over all 343, or over each ranker's top 10/50/100), α from 0 to 1 in steps of 0.05, and RRF with
+  k ∈ {0, 1, 5, 10, 20, 60, 100, 1000}. Means and spreads are summed in plain loops (Python's `sum()` compensates), so
+  `data/hybrid.ts` reproduces every gold rank for every weight and k (pinned in labs.test.tsx). Ships sums per half and
+  the gold ranks of six rankings (20 KB). Findings: each question's top BM25 score 4.37–63.76 (median 16.09), top
+  cosine 0.205–0.847. At α = 0.5: raw MRR 0.879 (hit@1 0.828, ≈ BM25's 0.874 / 0.822), min-max 0.909 (0.858), z-score
+  0.911 (0.86); RRF k = 60 0.870, hit@1 0.792, hit@10 0.990 (ceiling, the better ranker per question: 0.934 / 0.898 /
+  0.992). Tuned on half A: min-max α 0.55, z-score 0.65, raw 0.95; on half B 0.894 / 0.895 / 0.891, equal to α = 0.5
+  for the rescaled sums (BM25 0.864, RRF 0.855). Paired vs BM25: z-score hit@1 21–2 (p = 6.6e-5), hit@10 9–0; RRF
+  hit@1 25–40 (p = 0.082), hit@10 11–0 (p = 0.00098). RRF's loss is ranks hiding margins: Acre question, gold BM25 1st
+  (17.27 vs 10.69) and dense 5th loses to a paragraph 2nd and 1st (1/62 + 1/61 > 1/61 + 1/65); z-score keeps it 1st.
+  No fusion rescues the Norman question (BM25 0, rank 305; dense 1st; fused 19th–53rd). Rescaling over each ranker's
+  top 10 only: min-max MRR 0.887; from top 50 up ≈ full. "Run it locally" (bm25s, MiniLM, ranx 0.3.21 `fuse` and
+  `optimize_fusion`, top 100 from each, all 1,204 dev paragraphs, 5,928 questions): BM25 MRR 0.862, dense 0.762,
+  min-max 0.889, z-score 0.893, RRF 0.841; tuned on half A, z-score 0.900 on half B vs BM25 0.873; vs BM25 at hit@1
+  z-score 354–161 (p = 1.1e-17), RRF 394–680 (p = 2.2e-18). Sources checked against the PDFs: Cormack, Clarke &
+  Büttcher 2009 (k = 60 "fixed during a pilot investigation", "the choice was not critical", 30 runs fused), Bruch,
+  Gai & Ingber 2023 (convex combination beats RRF in and out of domain, RRF sensitive to its parameters, normalisation
+  choice matters little, α sample-efficient).

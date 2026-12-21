@@ -37,7 +37,7 @@ const MODULES = {
     // pure-Python ranking scored by ranx (numba); bm25s (numpy, scipy); sentence-transformers (torch) for dense-squad;
     // faiss-cpu (wheels for Python 3.12; hnswlib would need a compiler in the slim image) for index-squad
     packages: { ranx: "0.3.21", bm25s: "0.2.14", torch: BASE.torch, "sentence-transformers": BASE["sentence-transformers"], "faiss-cpu": "1.16.1" },
-    ids: ["overlap-ranx", "bm25s-squad", "dense-squad", "chunk-squad", "index-squad"],
+    ids: ["overlap-ranx", "bm25s-squad", "dense-squad", "chunk-squad", "index-squad", "hybrid-squad"],
   },
   "02": {
     dir: "src/subjects/02-tokens-embeddings/deep",

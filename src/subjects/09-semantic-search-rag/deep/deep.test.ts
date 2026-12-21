@@ -184,6 +184,26 @@ const WRONG: [step: string, part: string, code: string][] = [
   ["vector-index", "p3", edited("vector-index", "p3", "[i for i in ids if i in allowed][:10]", "ids[:10]")],
   // A "filtered" walk with no filter.
   ["vector-index", "p3", edited("vector-index", "p3", "keep=lambda i: i in allowed", "keep=None")],
+  // Min-max divided by the maximum only (cosines can be negative, so this isn't [0, 1]).
+  ["hybrid", "p1", edited("hybrid", "p1", "return (s - s.min()) / (s.max() - s.min())", "return s / s.max()")],
+  // The weight on the wrong side: alpha goes to BM25.
+  ["hybrid", "p1", edited("hybrid", "p1", "return alpha * NORM[norm](DENSE[qi]) + (1 - alpha) * NORM[norm](BM25[qi])", "return alpha * NORM[norm](BM25[qi]) + (1 - alpha) * NORM[norm](DENSE[qi])")],
+  // z-score without centring.
+  ["hybrid", "p1", edited("hybrid", "p1", "return (s - s.mean()) / s.std()", "return s / s.std()")],
+  // RRF over scores instead of ranks.
+  ["hybrid", "p2", edited("hybrid", "p2", "return 1 / (k + ranks(BM25[qi])) + 1 / (k + ranks(DENSE[qi]))", "return 1 / (k + BM25[qi]) + 1 / (k + DENSE[qi])")],
+  // Ranks counted from 0.
+  ["hybrid", "p2", edited("hybrid", "p2", "np.arange(1, len(s) + 1)", "np.arange(len(s))")],
+  // Lowest score ranked first.
+  ["hybrid", "p2", edited("hybrid", "p2", "np.lexsort((POS, -s))", "np.lexsort((POS, s))")],
+  // Tuned on half B.
+  ["hybrid", "p3", edited("hybrid", "p3", "key=lambda a: mrr(norm, a, A))", "key=lambda a: mrr(norm, a, B))")],
+  // Reports the tuned half's score as the held-out score.
+  ["hybrid", "p3", edited("hybrid", "p3", "return best, mrr(norm, best, A), mrr(norm, best, B)", "return best, mrr(norm, best, A), mrr(norm, best, A)")],
+  // One-sided p.
+  ["hybrid", "p3", edited("hybrid", "p3", "p = 2 * sum(", "p = sum(")],
+  // Questions both get right counted as discordant.
+  ["hybrid", "p3", edited("hybrid", "p3", "a = sum(p <= k < q for p, q in zip(x, y))", "a = sum(p <= k for p, q in zip(x, y))")],
   // Refuses at or below the cut instead of below it.
   ["dense", "p3", edited("dense", "p3", "sum(s < cut for s in scores)", "sum(s <= cut for s in scores)")],
 ];

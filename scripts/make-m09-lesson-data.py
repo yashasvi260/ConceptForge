@@ -451,6 +451,90 @@ pc1 = principal(ix_X, [])
 pc2 = principal(ix_X, [pc1])
 ix_xy = [[round(dot_loop(r, pc1), 4), round(dot_loop(r, pc2), 4)] for r in ix_X]
 
+# ---- Lesson 6: hybrid search. BM25 (lesson 2) and dense (IX_QD: the same plain-loop cosines as the browser) fused
+# three ways: a weighted sum of raw, min-max or z-scored scores (normalised over all 343 paragraphs, or over each
+# ranker's top N only, as a system that fetches N from each would), and reciprocal rank fusion (Cormack et al. 2009).
+# Means and spreads are summed in plain loops, like the browser's data/hybrid.ts (Python's sum() compensates and
+# would give different doubles). Ties are broken by the shared shuffle, as for every ranker.
+def loop_sum(xs):
+    t = 0.0
+    for x in xs:
+        t += x
+    return t
+def norm_minmax(s):
+    lo, hi = min(s), max(s)
+    return [(x - lo) / (hi - lo) if hi > lo else 0.0 for x in s]
+def norm_z(s):
+    m = loop_sum(s) / len(s)
+    sd = math.sqrt(loop_sum([(x - m) * (x - m) for x in s]) / len(s))
+    return [(x - m) / sd if sd > 0 else 0.0 for x in s]
+NORMS = {"raw": lambda s: s, "minmax": norm_minmax, "z": norm_z}
+def ranks_of(scores):
+    r = [0] * len(scores)
+    for i, d in enumerate(ranking(scores)):
+        r[d] = i + 1
+    return r
+def gold_rank(scores, g):
+    return 1 + sum(1 for i, x in enumerate(scores) if x > scores[g] or (x == scores[g] and POS[i] < POS[g]))
+HY_B = [bm25_scores(q["question"]) for q in queries]
+HY_D = IX_QD
+HY_BR, HY_DR = [ranks_of(s) for s in HY_B], [ranks_of(s) for s in HY_D]
+HY_G = [int(q["doc"]) for q in queries]
+def weighted(norm, alpha, qi, depth=None):
+    """alpha × dense + (1 − alpha) × BM25, each normalised; with depth, only each ranker's top depth (others score 0)."""
+    def side(s, r):
+        if depth is None:
+            return NORMS[norm](s)
+        top = [i for i in range(len(s)) if r[i] <= depth]
+        n = NORMS[norm]([s[i] for i in top])
+        out = [0.0] * len(s)
+        for i, x in zip(top, n):
+            out[i] = x
+        return out
+    d, b = side(HY_D[qi], HY_DR[qi]), side(HY_B[qi], HY_BR[qi])
+    return [alpha * x + (1 - alpha) * y for x, y in zip(d, b)]
+def rrf(qi, k=60, depth=None, w_dense=0.5):
+    """Reciprocal rank fusion: 1/(k + rank) from each ranker that lists the paragraph (in its top depth, if given).
+    The weights are doubled so that w_dense = 0.5 is plain RRF."""
+    out = []
+    for i in range(len(docs)):
+        rb, rd = HY_BR[qi][i], HY_DR[qi][i]
+        sb = 1 / (k + rb) if depth is None or rb <= depth else 0.0
+        sd = 1 / (k + rd) if depth is None or rd <= depth else 0.0
+        out.append(2 * (1 - w_dense) * sb + 2 * w_dense * sd if w_dense != 0.5 else sb + sd)
+    return out
+def sums(ranks):
+    s = lambda rs: [sum(r == 1 for r in rs), sum(r <= 10 for r in rs), round(loop_sum([1 / r for r in rs]), 6)]
+    return {"all": s(ranks), "A": s(ranks[:250]), "B": s(ranks[250:])}
+def fused_ranks(f):
+    return [gold_rank(f(qi), HY_G[qi]) for qi in range(len(queries))]
+
+HY_ALPHAS = [i / 20 for i in range(21)]
+HY_KS = [0, 1, 5, 10, 20, 60, 100, 1000]
+HY_DEPTHS = [10, 50, 100]
+hy_sweep = {n: [sums(fused_ranks(lambda qi, n=n, a=a: weighted(n, a, qi))) for a in HY_ALPHAS] for n in NORMS}
+hy_k = [sums(fused_ranks(lambda qi, k=k: rrf(qi, k))) for k in HY_KS]
+hy_depth = {"minmax": [sums(fused_ranks(lambda qi, d=d: weighted("minmax", 0.5, qi, d))) for d in HY_DEPTHS],
+            "z": [sums(fused_ranks(lambda qi, d=d: weighted("z", 0.5, qi, d))) for d in HY_DEPTHS],
+            "rrf": [sums(fused_ranks(lambda qi, d=d: rrf(qi, 60, d))) for d in HY_DEPTHS]}
+HY_WS = [0.2, 0.3, 0.4, 0.5, 0.6, 0.7]
+hy_wrrf = [sums(fused_ranks(lambda qi, w=w: rrf(qi, 60, None, w))) for w in HY_WS]
+# Gold ranks of the main methods, for the paired comparisons (and to pin the browser).
+hybrid_out = {
+    "alphas": HY_ALPHAS, "ks": HY_KS, "depths": HY_DEPTHS, "ws": HY_WS,
+    "sweep": hy_sweep, "rrfK": hy_k, "depth": hy_depth, "wrrf": hy_wrrf,
+    "ranks": {
+        "bm25": [HY_BR[qi][HY_G[qi]] for qi in range(len(queries))],
+        "dense": [HY_DR[qi][HY_G[qi]] for qi in range(len(queries))],
+        "raw": fused_ranks(lambda qi: weighted("raw", 0.5, qi)),
+        "minmax": fused_ranks(lambda qi: weighted("minmax", 0.5, qi)),
+        "z": fused_ranks(lambda qi: weighted("z", 0.5, qi)),
+        "rrf": fused_ranks(lambda qi: rrf(qi, 60)),
+    },
+    "bm25Top": [round(max(s), 4) for s in HY_B],
+    "denseTop": [round(max(s), 4) for s in HY_D],
+}
+
 index_out = {
     "k": IX_K, "efConstruction": IX_EFC, "seed": IX_SEED, "Ms": IX_MS, "efs": IX_EFS,
     "graphs": {str(M): g for M, g in graphs.items()},
@@ -462,6 +546,7 @@ index_out = {
 }
 
 out = {
+    "hybrid": hybrid_out,
     "index": index_out,
     "chunking": {"budgets": BUDGETS, "titled": TITLED, "denseModel": dense_rank["model"] if dense_rank else None,
                  "articles": [{"title": a["title"], "words": len(WORD.findall(a["text"]))} for a in articles],
@@ -521,3 +606,10 @@ print("exact gold hit@10", ix["exactGoldHits"] / 500)
 for f, byef in ix["filters"].items():
     for ef, agg in byef.items():
         print("filter", f, "ef", ef, {v: (a[0] / 500, a[1] / 5000, round(a[2] / 500)) for v, a in agg.items()})
+
+hy = out["hybrid"]
+for name, rs in hy["ranks"].items():
+    print("hybrid", name, {k: round(v, 3) for k, v in summary(rs).items()})
+for n in ["raw", "minmax", "z"]:
+    print("sweep", n, [(a, round(c["all"][2] / 500, 3)) for a, c in zip(hy["alphas"], hy["sweep"][n])])
+print("rrf k", [(k, c["all"]) for k, c in zip(hy["ks"], hy["rrfK"])])

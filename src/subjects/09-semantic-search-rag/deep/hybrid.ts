@@ -1,0 +1,196 @@
+import type { DeepLesson } from "../../../core/types";
+import { localListing, part } from "./files";
+
+export const hybrid: DeepLesson = {
+  why: [
+    "Lesson 3 ended with two rankers that fail on different questions. BM25 wins when the question repeats the paragraph's rare words: names, years, terms like X.25. Dense search wins when the words differ but the meaning matches, like the Norman question, which shares no word with its gold paragraph. If you could pick the better ranker for every question, the gold paragraph would be first for 449 of 500 questions. BM25 alone manages 411.",
+    "You can't pick per question, because picking needs the answer. What you can do is run both and merge their lists into one. That is **hybrid search**, and most vector databases and search engines now offer it. The merge is the whole problem. A BM25 score of 16 and a cosine of 0.6 are on different scales, so adding them doesn't work. You can rescale the scores first, or ignore scores and merge by rank: **reciprocal rank fusion** (RRF).",
+    "This lesson builds all of them on the 500 questions. It chooses the one setting, the weight α, on half the questions and reports on the other half. Then it tests each fusion against BM25 with McNemar's paired test from Module 08. One result runs against common advice: RRF with its usual k = 60 puts more gold paragraphs in the top 10 but fewer at rank 1. The \"Run it locally\" listing repeats the comparison on all of SQuAD 2.0 dev with bm25s, sentence-transformers and ranx's fusion functions.",
+  ],
+  worked: [
+    { kind: "text", text: "First, the two scales. For each question, take the highest score each ranker gives any paragraph:" },
+    {
+      kind: "table",
+      caption: "Two scores, two scales: each question's top score",
+      columns: ["ranker", "lowest", "median", "highest"],
+      rows: [
+        ["BM25", 4.37, 16.09, 63.76],
+        ["dense (cosine)", 0.205, 0.603, 0.847],
+      ],
+      source: "worked/hybrid.py",
+    },
+    { kind: "text", text: "BM25 scores run 25 times higher than cosines, and their range changes from question to question; cosines stay below 1. Now four ways to fuse, all at equal weight (α = 0.5) where there is a weight, against each ranker alone:" },
+    {
+      kind: "table",
+      caption: "BM25, dense and four fusions (500 questions)",
+      columns: ["ranking", "hit@1", "hit@10", "MRR"],
+      rows: [
+        ["BM25", 0.822, 0.968, 0.874],
+        ["dense", 0.716, 0.962, 0.804],
+        ["raw scores, α = 0.5", 0.828, 0.968, 0.879],
+        ["min-max, α = 0.5", 0.858, 0.984, 0.909],
+        ["z-score, α = 0.5", 0.86, 0.986, 0.911],
+        ["RRF, k = 60", 0.792, 0.99, 0.87],
+        ["the better of BM25 and dense, per question (a ceiling)", 0.898, 0.992, 0.934],
+      ],
+      source: "worked/hybrid.py",
+    },
+    { kind: "text", text: "Adding raw scores is BM25 with a little noise. Both rescaled sums beat BM25 on every measure. RRF comes nearest the ceiling at hit@10 but falls below BM25 at hit@1. These were chosen with α = 0.5, a guess. To choose α honestly, tune it on the first 250 questions (half A) and report on the other 250 (half B):" },
+    {
+      kind: "table",
+      caption: "The weight chosen on half A, reported on half B (MRR, 250 questions each)",
+      columns: ["fusion", "best α on A", "MRR on A", "MRR on B", "MRR on B at α = 0.5"],
+      rows: [
+        ["raw scores", 0.95, 0.926, 0.891, 0.87],
+        ["min-max", 0.55, 0.927, 0.894, 0.895],
+        ["z-score", 0.65, 0.928, 0.895, 0.895],
+        ["BM25 alone", "-", 0.884, 0.864, "-"],
+        ["RRF, k = 60", "-", 0.884, 0.855, "-"],
+      ],
+      source: "worked/hybrid.py",
+    },
+    { kind: "text", text: "Tuning bought the rescaled sums nothing on B: α = 0.5 was already as good. The raw sum needed α = 0.95, a weight that mostly undoes BM25's scale. Is the gain over BM25 real? Count the questions only one of the two gets right:" },
+    {
+      kind: "table",
+      caption: "Paired against BM25: questions only one of the two gets right",
+      columns: ["fusion", "measure", "fusion only", "BM25 only", "exact McNemar p"],
+      rows: [
+        ["z-score, α = 0.5", "hit@1", 21, 2, 0.000066],
+        ["z-score, α = 0.5", "hit@10", 9, 0, 0.0039],
+        ["min-max, α = 0.5", "hit@1", 20, 2, 0.00012],
+        ["min-max, α = 0.5", "hit@10", 8, 0, 0.0078],
+        ["RRF, k = 60", "hit@1", 25, 40, 0.082],
+        ["RRF, k = 60", "hit@10", 11, 0, 0.00098],
+      ],
+      source: "worked/hybrid.py",
+    },
+    { kind: "text", text: "The rescaled sums win both ways, clearly. RRF trades: 11 more questions reach the top 10, and 40 lose rank 1 against 25 that gain it (not significant at 0.05, but not a gain). Its constant k barely matters:" },
+    {
+      kind: "table",
+      caption: "RRF's k (500 questions)",
+      columns: ["k", "hit@1", "hit@10", "MRR"],
+      rows: [
+        [0, 0.808, 0.984, 0.881],
+        [1, 0.808, 0.986, 0.88],
+        [5, 0.802, 0.986, 0.877],
+        [10, 0.796, 0.992, 0.873],
+        [20, 0.792, 0.99, 0.87],
+        [60, 0.792, 0.99, 0.87],
+        [100, 0.792, 0.99, 0.869],
+        [1000, 0.792, 0.99, 0.869],
+      ],
+      source: "worked/hybrid.py",
+    },
+    { kind: "text", text: "Last, a real system doesn't score every document with both rankers. It fetches the top N from each and fuses what comes back; a paragraph missing from one list gets nothing from that side:" },
+    {
+      kind: "table",
+      caption: "Fusing only each ranker's top N",
+      columns: ["fusion", "N from each", "hit@1", "hit@10", "MRR"],
+      rows: [
+        ["min-max, α = 0.5", 10, 0.824, 0.984, 0.887],
+        ["min-max, α = 0.5", 50, 0.846, 0.988, 0.904],
+        ["min-max, α = 0.5", 100, 0.85, 0.988, 0.906],
+        ["z-score, α = 0.5", 10, 0.834, 0.968, 0.889],
+        ["z-score, α = 0.5", 50, 0.848, 0.984, 0.903],
+        ["z-score, α = 0.5", 100, 0.86, 0.988, 0.911],
+        ["RRF, k = 60", 10, 0.792, 0.982, 0.868],
+        ["RRF, k = 60", 50, 0.792, 0.988, 0.869],
+        ["RRF, k = 60", 100, 0.792, 0.99, 0.87],
+      ],
+      source: "worked/hybrid.py",
+    },
+    { kind: "text", text: "Rescaling over only 10 results loses a third of the gain: the lowest of 10 becomes 0, though it may be close to the top. From N = 50 up, fusing the short lists is about as good as fusing everything. RRF only reads ranks, so a short list hardly changes it." },
+  ],
+  concept: [
+    {
+      heading: "Two rankers that miss different questions",
+      paragraphs: [
+        "Fusion only pays when the rankers make different mistakes. Ours do. BM25 puts the gold paragraph first for 411 questions, dense search for 358, and at least one of them does for 449. In the top 10 it is 484, 481 and 496. That per-question best is a ceiling no fusion can pass: an MRR of 0.934 against BM25's 0.874.",
+        "A fusion can't reach that ceiling, because it can't tell which ranker is right on a given question. It can only reward paragraphs both rankers like. So it does best when the rankers half agree, and it does little when one is badly wrong. The Norman question shares no word with its gold paragraph. BM25 scores it 0, leaving it 305th, and dense search puts it first. Every fusion leaves it between 19th and 53rd: a strong vote against outweighs a strong vote for.",
+      ],
+      mistake: "Expecting hybrid search to rescue the questions one ranker gets badly wrong. It mostly improves questions where both rankers already have the right paragraph near the top; a vocabulary mismatch as complete as the Norman question's needs dense search alone, or a reranker (lesson 7).",
+      lab: { view: "hybrid-scores", label: "One question, fused four ways", task: "Open the Norman question. Where does each fusion put the gold paragraph? Then try the Bismarck question, where BM25 is right and dense search isn't." },
+    },
+    {
+      heading: "Score fusion needs a common scale",
+      paragraphs: [
+        "The obvious merge is a weighted sum of the two scores. But each question's top BM25 score lies anywhere from 4.37 to 63.76 (median 16.09), while cosines stay below 0.85. Added as they are, BM25 decides almost every order: at α = 0.5, hit@1 is 0.828 against BM25's 0.822. The sum's real weights are set by the scales, not by α.",
+        "So rescale each ranker's scores first, per question. **Min-max** maps the lowest score to 0 and the highest to 1. **Z-score** subtracts the mean and divides by the standard deviation, so a score says how far above typical it is. Either way both rankers end up on the same scale. Then α means what it says: the share of the vote that goes to dense search. Both lift hit@1 to about 0.86 and MRR to about 0.91.",
+        "Scores carry something ranks lose: how far ahead the leader is. In the Acre question, BM25 gives the gold paragraph 17.27, well clear of the next paragraph's 10.69; dense search ranks it fifth, with a cosine of 0.334 against a best of 0.473. After rescaling, BM25's clear lead outweighs dense search's mild doubt, and the gold paragraph stays first.",
+      ],
+      formula: {
+        expr: "fused(d) = α · norm(cos(q, d)) + (1 − α) · norm(BM25(q, d))",
+        symbols: [
+          { sym: "min-max", meaning: "norm(s) = (s − min) / (max − min), over the scores of this question" },
+          { sym: "z-score", meaning: "norm(s) = (s − mean) / standard deviation, over the scores of this question" },
+          { sym: "α", meaning: "the dense share of the vote, from 0 (BM25 only) to 1 (dense only)" },
+        ],
+        example: "α = 0.5: min-max reaches MRR 0.909 and z-score 0.911, against 0.874 for BM25 and 0.879 for raw scores.",
+      },
+      mistake: "Adding BM25 scores and cosines as they come. BM25's scale swamps the cosines, so the 'hybrid' is BM25 with noise, and any weight that seems to work is compensating for a scale that changes with the question and the collection.",
+      lab: { view: "hybrid-scores", label: "One question, fused four ways", task: "On the Acre question, switch between raw, min-max and z-score at α = 0.5. Which paragraph is first in each, and why?" },
+    },
+    {
+      heading: "Reciprocal rank fusion: ranks instead of scores",
+      paragraphs: [
+        "RRF (Cormack, Clarke and Büttcher, 2009) ignores scores entirely. Each ranker gives a document 1/(k + its rank), and the sums decide the order. Nothing needs rescaling, it works with any ranker that returns a list, and k = 60 is the usual default. The paper fixed k = 60 in a pilot study and found that its exact value was not critical. It fused 30 retrieval runs at once, and RRF almost always beat the best single run and two other fusion methods.",
+        "With two rankers, RRF behaves differently. It puts the gold paragraph in the top 10 for 495 questions, closest of all to the ceiling of 496. But it puts it first for only 396, against BM25's 411. The Acre question shows why. The gold paragraph is first for BM25 and fifth for dense search. The next paragraph is second for BM25 and first for dense search. 1/61 + 1/65 = 0.03178 loses to 1/62 + 1/61 = 0.03252. Ranks can't see that BM25's first place was a clear lead. On all of SQuAD 2.0 dev (the listing below) the trade is starker: RRF loses rank 1 on 680 questions and gains it on 394 (p = 2.2e-18), while z-score fusion gains 354 and loses 161.",
+        "k sets how much the top ranks count. A small k makes rank 1 count far more than rank 2, so the fused order follows whichever ranker was more certain: k = 0 lifts hit@1 to 0.808, still below BM25. A large k makes every rank count almost the same. Bruch, Gai and Ingber (2023) report the same pattern on standard benchmarks. A weighted sum of rescaled scores beat RRF both on data like the models' training data and on new data, and RRF turned out sensitive to its parameters.",
+      ],
+      formula: {
+        expr: "RRF(d) = 1 / (k + rank_BM25(d)) + 1 / (k + rank_dense(d))",
+        symbols: [
+          { sym: "rank", meaning: "the document's position in that ranker's list, from 1" },
+          { sym: "k", meaning: "a constant that flattens the top ranks: 60 in the original paper" },
+        ],
+        example: "first and fifth: 1/61 + 1/65 = 0.03178; second and first: 1/62 + 1/61 = 0.03252, so the second order wins.",
+      },
+      mistake: "Calling RRF parameter-free and always better. k is a parameter, and RRF throws away how confident each ranker was. With two rankers, measure it against a rescaled sum on your own questions; here it lost at rank 1.",
+      lab: { view: "hybrid-sweep", label: "Every weight, and RRF", task: "Find RRF's line on the MRR chart, then switch to hit@10. Which fusion wins on which measure? Change k and see how little moves." },
+    },
+    {
+      heading: "Choosing the weight, then testing the gain",
+      paragraphs: [
+        "A weighted sum has one setting, α, and choosing it on the questions you report on flatters it. Tune on half A, report on half B, as in lesson 2. Min-max picks α = 0.55 on A and scores 0.894 on B; z-score picks 0.65 and scores 0.895. The untuned α = 0.5 scores 0.895 on B for both. Bruch and colleagues found the same: the weight needs only a few examples to tune, and min-max and z-score end up close.",
+        "The raw sum picks α = 0.95 on A and scores 0.891 on B, nearly as good. But that 0.95 is not \"95% dense\". It is a correction for BM25's scale on these questions. Longer questions, longer documents or a different collection shift BM25's scores, and the correction no longer fits. Rescaling removes that dependence.",
+        "Then test the difference, paired by question (McNemar, Module 08). Against BM25 at hit@1, z-score fusion is right alone on 21 questions and wrong alone on 2: p = 0.000066. RRF is right alone on 25 and wrong alone on 40: p = 0.082. Not significant at 0.05, but certainly not a gain. At hit@10 RRF's 11 to 0 is significant. Which fusion is better depends on what you need: the right paragraph first, or somewhere in what you pass on.",
+      ],
+      mistake: "Reporting the weight's score on the questions used to choose it. On half A the tuned fusions score 0.927; on unseen questions they score 0.894. Only the second number says what to expect.",
+      lab: { view: "hybrid-paired", label: "Paired comparison", task: "Compare z-score fusion with BM25 at hit@1, then RRF with BM25. Read a few of the questions each side gets right alone." },
+    },
+    {
+      heading: "Hybrid search in a real system",
+      paragraphs: [
+        "Production systems don't score every document twice. Each retriever returns its top N, an inverted index for BM25 and a vector index (lesson 5) for dense search, and the fusion merges the two lists. A document missing from one list gets nothing from that side. That changes min-max: it rescales over the N returned, so the lowest of them becomes 0 however good it is. With N = 10 that costs a third of the gain (MRR 0.887). From N = 50 up, fusing the lists is almost as good as fusing everything. RRF reads only ranks and hardly notices.",
+        "A fused top 50 is also a good input for a slower, more accurate model. A cross-encoder that reads question and paragraph together can rerank it (lesson 7). Fusion's job is to get the right paragraph into the list. Here it brings the top-10 miss rate from 3.2% (BM25) down to 1.4% (z-score) or 1.0% (RRF).",
+        "Remember what this data favours. SQuAD's questions were written while reading the paragraph, so BM25 is unusually strong here, and the best α leans slightly towards dense search rather than far towards it. On questions written by people who never saw the documents, dense search usually does better against BM25. Hybrid gains are reported to be largest there, on data unlike what the embedding model was trained on. Choose α on questions from your own users.",
+      ],
+      mistake: "Rescaling over a short list, such as each ranker's top 10, and treating 0 as \"irrelevant\". The tenth result may be nearly as good as the first; fetch enough to rescale over (50 or more here).",
+      lab: { view: "hybrid-sweep", label: "Every weight, and RRF", task: "Switch to half B. Where is the best α now, and how far is it from 0.5?" },
+    },
+  ],
+  guided: "Before opening **One question, fused four ways**, predict where RRF puts the Acre question's gold paragraph, given BM25 ranks it first and dense search fifth. Check, then switch to z-score fusion and explain the difference. Finish in **Paired comparison**: predict whether RRF beats BM25 at hit@1, then read the questions each one gets right alone.",
+  build: {
+    id: "m09-hybrid",
+    title: "Fuse BM25 and dense search, by score and by rank, and test the gain",
+    packages: ["numpy"],
+    data: "m09",
+    parts: [
+      part("hybrid", "p1", "Rescale scores by min-max and by z-score, and fuse BM25 with dense search by a weighted sum.", ["min-max: `(s - s.min()) / (s.max() - s.min())`; z-score: `(s - s.mean()) / s.std()`.", "Normalise each ranker's scores first, then `alpha * dense + (1 - alpha) * bm25`."]),
+      part("hybrid", "p2", "Turn scores into ranks and fuse by reciprocal rank fusion.", ["Order by `np.lexsort((POS, -s))` (best first, ties by the shuffle), then write 1..343 into those positions.", "`1 / (k + ranks(BM25[qi])) + 1 / (k + ranks(DENSE[qi]))`"]),
+      part("hybrid", "p3", "Choose α on half A, report on half B, and compare two rankings with McNemar's exact test.", ["`max(ALPHAS, key=lambda a: mrr(norm, a, A))` picks the first best α.", "Discordant pairs: `p <= k < q` (only x in its top k) and `q <= k < p`; p = 2 × P(X ≤ min(a, c)) for X ~ Binomial(a + c, 1/2), capped at 1."]),
+    ],
+  },
+  local: [localListing("hybrid-squad", "BM25, dense and fused search with ranx on all of SQuAD 2.0", ["bm25s", "sentence-transformers", "torch", "ranx"])],
+  checks: [
+    { id: "m09-hy-raw", prompt: "You add BM25 scores and cosines with equal weight. What do you get on these questions?", options: ["A balanced hybrid", "Almost exactly BM25: its scores (about 4 to 64) swamp cosines below 0.85", "Almost exactly dense search", "An error: scores can't be added"], correctIndex: 1, explanation: "Hit@1 moves from 0.822 to 0.828. Rescale each ranker's scores per question first (min-max or z-score); then α = 0.5 gives 0.86." },
+    { id: "m09-hy-rrf", prompt: "RRF with k = 60 against BM25 alone, on these 500 questions:", options: ["Better on every measure", "Worse on every measure", "More gold paragraphs in the top 10 (11 to 0), but fewer at rank 1 (25 to 40)", "No difference at all"], correctIndex: 2, explanation: "RRF rewards paragraphs both rankers place high, but it can't see that BM25's first place was a clear lead. A weighted sum of rescaled scores beat BM25 on both measures." },
+    { id: "m09-hy-tune", prompt: "Min-max fusion with α tuned on half A scores MRR 0.927 there. What should you report?", options: ["0.927", "Its score on half B, the questions not used to choose α: 0.894", "The average of A and B", "The best score over every α on B"], correctIndex: 1, explanation: "A score on the questions used for tuning flatters the setting. On the held-out half it is 0.894, which is also what the untuned α = 0.5 scores there." },
+  ],
+  oneSentence: "BM25 and dense search miss different questions, so fuse them: rescale each ranker's scores before a weighted sum (adding raw scores is just BM25), know that RRF ignores how confident each ranker was, choose the weight on held-out questions, and test the gain paired by question.",
+  deeper: [
+    { label: "Cormack, Clarke & Büttcher 2009, Reciprocal rank fusion outperforms Condorcet and individual rank learning methods", url: "https://dl.acm.org/doi/10.1145/1571941.1572114", adds: "RRF's two-page origin: the 1/(k + rank) formula, k = 60 fixed in a pilot, and fusion of 30 runs on TREC collections." },
+    { label: "Bruch, Gai & Ingber 2023, An analysis of fusion functions for hybrid retrieval", url: "https://arxiv.org/abs/2210.11934", adds: "Convex combination against RRF on in-domain and out-of-domain benchmarks; why normalisation choice matters little and how few examples tune α." },
+    { label: "Thakur et al. 2021, BEIR: a heterogeneous benchmark for zero-shot evaluation of information retrieval models", url: "https://arxiv.org/abs/2104.08663", adds: "Eighteen retrieval data sets where BM25 is a strong baseline for dense models, the setting where hybrid search earns its keep." },
+  ],
+};

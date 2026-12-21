@@ -73,4 +73,18 @@ export const steps: LessonStep[] = [
     callout: "recall@10 = |HNSW top 10 ∩ exact top 10| / 10",
     view: "index-walk",
   },
+  {
+    id: "hybrid",
+    deep: true,
+    title: "Hybrid search: fusing BM25 and dense",
+    summary: "BM25 and dense search miss different questions. Fuse them by a weighted sum of rescaled scores or by reciprocal rank fusion, choose the weight on held-out questions, and test the gain paired by question.",
+    body: [
+      "Adding raw scores is just BM25: its scores (median top 16) swamp cosines below 0.85. Rescale each ranker's scores per question first, by **min-max** or **z-score**, then weight them: at α = 0.5 hit@1 rises from BM25's 0.822 to 0.86 (21 questions gained, 2 lost, p = 0.000066).",
+      "**Reciprocal rank fusion** adds 1/(k + rank) from each ranker and needs no scores. With k = 60 it gets the most gold paragraphs into the top 10 (0.990) but fewer at rank 1 (0.792), because ranks can't show how clearly BM25's first place led.",
+    ],
+    tryIt: "Fuse the Acre question by RRF, then by z-score, and see which paragraph comes first in each.",
+    keyTakeaway: "Rescale before you add, choose the weight on questions you don't report on, and test the fused ranking against the best single ranker paired by question.",
+    callout: "fused = α · norm(dense) + (1 − α) · norm(BM25)",
+    view: "hybrid-scores",
+  },
 ];

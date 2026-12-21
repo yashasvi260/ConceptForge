@@ -100,4 +100,22 @@ export const challenges: ChallengeItem[] = [
     explanation: "Post-filtering returned 0.28 results on average here. With a filter that selective, exact search of the allowed vectors is both correct and cheaper: 10 comparisons for our 343 paragraphs.",
     relatedStepId: "vector-index",
   },
+  {
+    id: "hybrid-raw",
+    prompt: "A colleague builds hybrid search as BM25 score + cosine. What does that ranking mostly follow?",
+    options: ["Dense search", "BM25: its scores run 25 times higher than cosines, so they decide the order", "Neither: the two balance out", "Whichever ranker scored the question higher"],
+    correctIndex: 1,
+    hint: "Compare the ranges: BM25's top scores ran from 4 to 64, cosines stayed below 0.85.",
+    explanation: "Raw scores at equal weight moved hit@1 only from 0.822 to 0.828. Rescale each ranker's scores per question (min-max or z-score) before weighting; then α = 0.5 reaches 0.86.",
+    relatedStepId: "hybrid",
+  },
+  {
+    id: "hybrid-rrf",
+    prompt: "BM25 ranks a paragraph 1st by a wide margin and dense search ranks it 5th. Another paragraph is 2nd and 1st. Which does RRF with k = 60 put first?",
+    options: ["The first: BM25's lead was clear", "The second: 1/62 + 1/61 beats 1/61 + 1/65, since ranks can't show margins", "They tie", "It depends on the cosines"],
+    correctIndex: 1,
+    hint: "RRF only sees positions in each list.",
+    explanation: "This is the Acre question: RRF moves the gold paragraph to 2nd, while z-score fusion, which sees BM25's 17.27 against 10.69, keeps it 1st.",
+    relatedStepId: "hybrid",
+  },
 ];
